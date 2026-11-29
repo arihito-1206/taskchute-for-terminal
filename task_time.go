@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -57,6 +58,9 @@ func (s *state) setStart(t *task, args []string, now time.Time) error {
 }
 
 func (s *state) setEnd(t *task, args []string, now time.Time) error {
+	if len(args) >= 2 && len(args[0]) == len(dateLayout) {
+		args = append([]string{args[0] + " " + args[1]}, args[2:]...)
+	}
 	if len(args) < 1 || len(args) > 2 {
 		return errInvalidCommand
 	}
@@ -90,7 +94,15 @@ func (s *state) setEnd(t *task, args []string, now time.Time) error {
 	if selected.End != nil {
 		date = *selected.End
 	}
-	end, err := parseTime(date.In(now.Location()).Format(dateLayout), args[0], now)
+	day, clock := date.In(now.Location()).Format(dateLayout), args[0]
+	fields := strings.Fields(clock)
+	if len(fields) == 2 {
+		day, clock = fields[0], fields[1]
+		if _, err := time.Parse(dateLayout, day); err != nil {
+			return errors.New("enter a valid end date (YYYY-MM-DD)")
+		}
+	}
+	end, err := parseTime(day, clock, now)
 	if err != nil {
 		return err
 	}

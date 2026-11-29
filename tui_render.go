@@ -225,7 +225,7 @@ func (m terminal) render(width int) string {
 	case modeCommand:
 		categoryInput := false
 		if edit := m.endEdit; edit.task != nil {
-			line("  End time (HHMM) | " + m.intervalLabel(edit.task, edit.index))
+			line("  End time (HHMM or YYYY-MM-DD HHMM) | " + m.intervalLabel(edit.task, edit.index))
 		} else if edit := m.fieldEdit; edit != nil {
 			categoryInput = edit.field == "category"
 			line(fmt.Sprintf("  Set %s on %d task(s) | - clears | Esc cancels", edit.field, len(edit.ids)))

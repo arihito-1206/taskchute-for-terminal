@@ -645,3 +645,21 @@ func TestCutPasteAcrossDays(t *testing.T) {
 		t.Fatal("failed to restore cut")
 	}
 }
+
+func TestSetEndOnPreviousDay(t *testing.T) {
+	now := time.Date(2026, 11, 29, 8, 0, 0, 0, time.UTC)
+	start := time.Date(2026, 11, 28, 20, 0, 0, 0, time.UTC)
+	for _, args := range [][]string{{"2026-11-28 2030", "1"}, {"2026-11-28", "2030"}} {
+		task := &task{ID: "night", Day: "2026-11-28", State: "running", Sessions: []session{{Start: start}}}
+		s := state{}
+		if err := s.setEnd(task, []string{"2026-11-28 1930"}, now); err == nil || task.State != "running" || task.Sessions[0].End != nil {
+			t.Fatal("an end before the start must leave the running interval intact")
+		}
+		if err := s.setEnd(task, args, now); err != nil {
+			t.Fatal(err)
+		}
+		if end := task.Sessions[0].End; end == nil || !end.Equal(start.Add(30*time.Minute)) || task.State != "done" {
+			t.Fatalf("expected the previous day's 20:30 and done, got %v and %s", end, task.State)
+		}
+	}
+}

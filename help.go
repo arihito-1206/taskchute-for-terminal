@@ -23,7 +23,7 @@ var commandGuides = []commandGuide{
 	{"code [@|ID] CODE|-", "Use code @ HubSpot Design for spaces / - clears"},
 	{"note @ TEXT", "note @ Finished the first draft"},
 	{"set-start @ HHMM", "set-start @ 0930"},
-	{"set-end @ HHMM|- [INTERVAL]", "Edit an interval end (1-based, default last) / - resumes the last"},
+	{"set-end @ [YYYY-MM-DD] HHMM|- [INTERVAL]", "Edit an interval end (1-based, default last) / - resumes the last"},
 	{"reset @", "Clear recorded times and return to Pending."},
 	{"move @ before|after ID", "Reorder a pending task."},
 	{"routine @ REPEAT [MIN]", "daily/2 | weekday | holiday | weekly:1:tue | mon/2 | monthly:1 | monthly:2:tue"},
