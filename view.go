@@ -104,8 +104,16 @@ func row(t *task, day string, now time.Time, width int, name, codeLabel, forecas
 			label = "Paused"
 		}
 	}
+	scheduled, ellipsis := "", "..."
+	if t.ScheduledStart != "" && validSectionTime(t.ScheduledStart) {
+		scheduled = "@" + t.ScheduledStart + " "
+		width -= len(scheduled)
+		if width < 6 {
+			codeLabel, ellipsis = "", "…"
+		}
+	}
 	if codeLabel == "" {
-		name = runewidth.Truncate(name, width, "...")
+		name = runewidth.Truncate(name, width, ellipsis)
 	} else {
 		codeWidth := runewidth.StringWidth(codeLabel)
 		if codeWidth >= width {
@@ -115,7 +123,7 @@ func row(t *task, day string, now time.Time, width int, name, codeLabel, forecas
 			name = strings.TrimSpace(runewidth.Truncate(name, available, "...") + " " + codeLabel)
 		}
 	}
-	name = runewidth.FillRight(name, width)
+	name = scheduled + runewidth.FillRight(name, width)
 	return fmt.Sprintf("%-7s  %s  %6s  %s%-11s  %-11s  %s", label, name, estimateColumn(t.Minutes), forecastColumn, start, end, duration(elapsed(t, now)))
 }
 
@@ -147,6 +155,26 @@ func formatTask(t *task, now time.Time) taskOutput {
 		item.Remaining = &left
 	}
 	return item
+}
+
+func forecastLabel(task *task, start time.Time, width int, location *time.Location) string {
+	label := "~" + timeLabel(start, task.Day, location)
+	if task.ScheduledStart == "" {
+		return label
+	}
+	at, err := time.ParseInLocation(dateLayout+" 15:04", task.Day+" "+task.ScheduledStart, location)
+	if err != nil {
+		return label
+	}
+	late := start.Truncate(time.Minute).Sub(at) / time.Minute
+	if late <= 0 {
+		return label
+	}
+	overrun := fmt.Sprintf("+%dm", late)
+	if len(label)+1+len(overrun) > width {
+		return overrun
+	}
+	return label + " " + overrun
 }
 
 // expectedStarts follows the full day's pending order after the active task.

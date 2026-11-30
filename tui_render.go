@@ -344,7 +344,7 @@ func (m terminal) render(width int) string {
 					if task.State == "pending" && len(task.Sessions) == 0 {
 						label = "—"
 						if start, ok := starts[task.ID]; ok {
-							label = "~" + timeLabel(start, m.day, m.now.Location())
+							label = forecastLabel(task, start, forecastWidth, m.now.Location())
 						}
 					}
 					forecastColumn = fmt.Sprintf("%-*s  ", forecastWidth, label)

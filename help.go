@@ -22,6 +22,7 @@ var commandGuides = []commandGuide{
 	{"category @ NAME|-", "work / home / hobby / rest / meal / family / - clears"},
 	{"code [@|ID] CODE|-", "Use code @ HubSpot Design for spaces / - clears"},
 	{"note @ TEXT", "note @ Finished the first draft"},
+	{"at @ HHMM|-", "Set a fixed start / - clears"},
 	{"set-start @ HHMM", "set-start @ 0930"},
 	{"set-end @ [YYYY-MM-DD] HHMM|- [INTERVAL]", "Edit an interval end (1-based, default last) / - resumes the last"},
 	{"reset @", "Clear recorded times and return to Pending."},

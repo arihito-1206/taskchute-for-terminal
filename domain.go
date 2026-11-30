@@ -37,18 +37,19 @@ func (n *note) UnmarshalJSON(data []byte) error {
 }
 
 type task struct {
-	ID        string    `json:"id"`
-	Day       string    `json:"day"`
-	Title     string    `json:"title"`
-	State     string    `json:"state"`
-	Minutes   *float64  `json:"minutes"`
-	Sessions  []session `json:"sessions"`
-	Notes     []note    `json:"notes,omitempty"`
-	WorkCode  string    `json:"work_code,omitempty"`
-	Category  string    `json:"category,omitempty"`
-	SectionID string    `json:"section_id,omitempty"`
-	RoutineID string    `json:"routine_id,omitempty"`
-	Deleted   bool      `json:"deleted,omitempty"`
+	ID             string    `json:"id"`
+	Day            string    `json:"day"`
+	Title          string    `json:"title"`
+	State          string    `json:"state"`
+	Minutes        *float64  `json:"minutes"`
+	Sessions       []session `json:"sessions"`
+	Notes          []note    `json:"notes,omitempty"`
+	WorkCode       string    `json:"work_code,omitempty"`
+	Category       string    `json:"category,omitempty"`
+	SectionID      string    `json:"section_id,omitempty"`
+	ScheduledStart string    `json:"scheduled_start,omitempty"`
+	RoutineID      string    `json:"routine_id,omitempty"`
+	Deleted        bool      `json:"deleted,omitempty"`
 }
 
 func (t *task) legacyPaused() bool {
@@ -356,7 +357,7 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 			if err := s.queueRemainingWork(current, now, sections); err != nil {
 				return err
 			}
-		} else if cmd == "start-contiguous" && day == now.Format(dateLayout) {
+		} else if cmd == "start-contiguous" && t.ScheduledStart == "" && day == now.Format(dateLayout) {
 			start = s.contiguousStart(now)
 		}
 		if t.State == "done" || t.legacyPaused() {
@@ -366,6 +367,7 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 			copy.ID = identifier()
 			copy.Sessions = nil
 			copy.Notes = nil
+			copy.ScheduledStart = ""
 			t = &copy
 			s.Tasks = append(s.Tasks, t)
 		}
@@ -477,6 +479,7 @@ func (s *state) queueRemainingWork(current *task, now time.Time, sections []sect
 	}
 	rest.ID, rest.Day, rest.State = identifier(), day, "pending"
 	rest.Sessions, rest.Notes = []session{}, nil
+	rest.ScheduledStart = ""
 	if current.Minutes != nil {
 		left := max(0, *current.Minutes-elapsed(current, now).Minutes())
 		rest.Minutes = &left
@@ -600,6 +603,22 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 		}
 		t.State = "pending"
 		t.Sessions = []session{}
+	case "at":
+		if len(args) != 1 {
+			return errInvalidCommand
+		}
+		if args[0] == "-" {
+			t.ScheduledStart = ""
+			break
+		}
+		if len(args[0]) != 4 {
+			return errors.New("enter four digits (HHMM)")
+		}
+		at := args[0][:2] + ":" + args[0][2:]
+		if !validSectionTime(at) {
+			return errors.New("enter a valid HHMM time")
+		}
+		t.ScheduledStart = at
 	case "set-start":
 		return s.setStart(t, args, now)
 	case "set-end":
