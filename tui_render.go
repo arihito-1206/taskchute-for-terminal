@@ -396,7 +396,7 @@ func (m terminal) render(width int) string {
 					}
 				}
 			}, visibleCapacity)
-			line("  j/k select | f focus | J/K move | b section | / filter | [count]dd delete | U undo")
+			line("  j/k select | f focus | J/K move | b section | / filter | yy copy | dd cut | p paste | U undo")
 		}
 	}
 	if m.notice != "" {

@@ -69,6 +69,24 @@ func (m *terminal) moveTask(list taskList, target *task, key string) {
 	m.execute("move-section", args...)
 }
 
+func (m *terminal) applyTaskOperator(operator string, rows []*task) {
+	if operator == "y" {
+		m.yanked = make([]taskCopy, len(rows))
+		for i, t := range rows {
+			m.yanked[i] = snapshotTask(t)
+		}
+		m.notice = fmt.Sprintf("Copied %d task(s). p paste.", len(rows))
+		return
+	}
+	ids := make([]string, len(rows))
+	for i, t := range rows {
+		ids[i] = t.ID
+	}
+	if m.execute("cut", ids...) {
+		m.notice = fmt.Sprintf("Cut %d task(s). p paste pending · U restore.", len(ids))
+	}
+}
+
 func (m *terminal) normalKey(key string) bool {
 	if m.mode == modeTimeline {
 		m.timelineKey(key)
@@ -100,18 +118,12 @@ func (m *terminal) normalKey(key string) bool {
 	rows := list.rows
 	target := m.targetIn(list)
 	if m.list {
-		if m.deleting {
+		if operator := m.taskOperator; operator != "" {
 			count := max(1, m.count)
-			m.count, m.deleting, m.notice = 0, false, ""
-			if key == "d" && target != nil {
+			m.count, m.taskOperator, m.notice = 0, "", ""
+			if key == operator && target != nil {
 				end := m.selected + min(count, len(rows)-m.selected)
-				ids := []string{}
-				for _, t := range rows[m.selected:end] {
-					ids = append(ids, t.ID)
-				}
-				if m.execute("cut", ids...) {
-					m.notice = fmt.Sprintf("Cut %d task(s). p paste pending · U restore.", len(ids))
-				}
+				m.applyTaskOperator(operator, rows[m.selected:end])
 				return false
 			}
 			if key == "esc" {
@@ -119,11 +131,14 @@ func (m *terminal) normalKey(key string) bool {
 			}
 		} else if digit, err := strconv.Atoi(key); err == nil && len(key) == 1 {
 			m.count = min(len(rows)+1, m.count*10+digit)
-			m.notice = fmt.Sprintf("%d | dd delete · c category · C code · b section", m.count)
+			m.notice = fmt.Sprintf("%d | dd cut · yy copy · c category · C code · b section", m.count)
 			return false
-		} else if key == "d" && target != nil {
-			m.deleting = true
-			m.notice = "Press d again to delete | Esc cancels"
+		} else if (key == "d" || key == "y") && target != nil {
+			m.taskOperator = key
+			m.notice = "Press d again to cut | Esc cancels"
+			if key == "y" {
+				m.notice = "Press y again to copy | Esc cancels"
+			}
 			return false
 		} else if key == "C" || (key == "c" && m.count > 0) {
 			count := max(1, m.count)
@@ -247,7 +262,11 @@ func (m *terminal) normalKey(key string) bool {
 		} else if m.sectionID != "" {
 			args = []string{"section", m.sectionID}
 		}
-		m.execute("paste", args...)
+		if len(m.yanked) > 0 {
+			m.pasteYanked(target, args)
+		} else {
+			m.execute("paste", args...)
+		}
 	case "I":
 		m.execute("interrupt")
 	case "s", "enter", "alt+s", "ß":

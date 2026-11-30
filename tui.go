@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -49,9 +50,11 @@ type terminal struct {
 	picker                                               sectionPicker
 	day                                                  string
 	now                                                  time.Time
-	pinned, splash, list, planning, deleting             bool
+	pinned, splash, list, planning                       bool
 	selected, offset, routineIndex, width, height, count int
 	input, notice, noteID, noteDay                       string
+	taskOperator                                         string
+	yanked                                               []taskCopy
 	// mode is the screen that owns the keyboard; "" is the task list or focus view.
 	// commandReturn is the mode to restore when command input closes.
 	mode, commandReturn      uiMode
@@ -94,6 +97,9 @@ func (m *terminal) executeDay(day, cmd string, args ...string) bool {
 	}
 	switching := m.list && (cmd == "start" || cmd == "start-contiguous") && m.data.running() != nil
 	m.data = s
+	if cmd == "cut" {
+		m.yanked = nil
+	}
 	switch cmd {
 	case "interrupt", "start", "start-contiguous":
 		running := s.running()
@@ -116,6 +122,19 @@ func (m *terminal) executeDay(day, cmd string, args ...string) bool {
 	return true
 }
 
+func (m *terminal) pasteYanked(target *task, args []string) {
+	s, err := m.app.pasteCopies(context.Background(), m.day, args, m.yanked, time.Now())
+	if err != nil {
+		m.notice = err.Error()
+		return
+	}
+	m.data = s
+	if target != nil {
+		m.selectTask(target.ID)
+	}
+	m.notice = fmt.Sprintf("Pasted %d copied task(s).", len(m.yanked))
+}
+
 func (m *terminal) changeDay(delta int) {
 	d, _ := time.Parse(dateLayout, m.day)
 	m.showDay(d.AddDate(0, 0, delta).Format(dateLayout), true)
@@ -130,7 +149,7 @@ func (m *terminal) showDay(day string, pinned bool) {
 	// Landing on today follows midnight again, exactly like Alt+t.
 	m.data, m.day, m.pinned = s, day, pinned && day != m.now.Format(dateLayout)
 	m.selected, m.offset, m.count = 0, 0, 0
-	m.deleting = false
+	m.taskOperator = ""
 	m.list = true
 	m.scroll()
 }
@@ -287,6 +306,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			next := now.Format(dateLayout)
 			if s, err := m.app.execute(context.Background(), next, "status", nil, now); err == nil {
 				m.day, m.data = next, s
+				if m.taskOperator != "" || m.count != 0 {
+					m.taskOperator, m.count, m.notice = "", 0, ""
+				}
 				m.selected, m.offset = 0, 0
 				m.scroll()
 			} else {

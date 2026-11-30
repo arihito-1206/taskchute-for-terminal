@@ -1,10 +1,49 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"time"
 )
+
+type taskCopy struct {
+	title, category, workCode string
+	estimate                  float64
+	estimated                 bool
+}
+
+func snapshotTask(t *task) taskCopy {
+	snapshot := taskCopy{title: t.Title, category: t.Category, workCode: t.WorkCode}
+	if t.Minutes != nil {
+		snapshot.estimate, snapshot.estimated = *t.Minutes, true
+	}
+	return snapshot
+}
+
+func (a application) pasteCopies(ctx context.Context, day string, args []string, copies []taskCopy, now time.Time) (*state, error) {
+	return a.store.update(ctx, func(s *state) error {
+		s.fill(day)
+		anchor, sectionID, err := s.pasteDestination(day, args, a.sections, now)
+		if err != nil {
+			return err
+		}
+		tasks := make([]*task, 0, len(copies))
+		for _, snapshot := range copies {
+			var minutes *float64
+			if snapshot.estimated {
+				minutes = &snapshot.estimate
+			}
+			tasks = append(tasks, &task{
+				ID: identifier(), Day: day, SectionID: sectionID, State: "pending",
+				Title: snapshot.title, Minutes: minutes, Category: snapshot.category, WorkCode: snapshot.workCode,
+				Sessions: []session{},
+			})
+		}
+		s.insertPasted(anchor, tasks)
+		return nil
+	})
+}
 
 func (s *state) paste(day string, args []string, sections []section, now time.Time) error {
 	index := slices.IndexFunc(s.Deletions, func(batch deletion) bool { return batch.Cut })
@@ -12,27 +51,9 @@ func (s *state) paste(day string, args []string, sections []section, now time.Ti
 		return errors.New("no tasks to paste")
 	}
 	batch := s.Deletions[index]
-	var anchor *task
-	sectionID := ""
-	switch {
-	case len(args) == 0:
-	case len(args) == 2 && args[0] == "after":
-		t, err := findTask(s.rows(day), args[1])
-		if err != nil {
-			return err
-		}
-		anchor = t
-		sectionID = taskSection(t, sections, now)
-	case len(args) == 2 && args[0] == "section":
-		if _, ok := sectionByID(sections, args[1]); !ok {
-			return errors.New("unknown section")
-		}
-		sectionID = args[1]
-	default:
-		return errInvalidCommand
-	}
-	if sec, ok := sectionByID(sections, sectionID); ok && sectionEnded(sec, day, now) {
-		return errors.New("destination section has already ended")
+	anchor, sectionID, err := s.pasteDestination(day, args, sections, now)
+	if err != nil {
+		return err
 	}
 	ids := batch.idSet()
 	byID := make(map[string]*task, len(batch.IDs))
@@ -50,6 +71,41 @@ func (s *state) paste(day string, args []string, sections []section, now time.Ti
 		moving = append(moving, t)
 	}
 	s.Tasks = slices.DeleteFunc(s.Tasks, func(t *task) bool { return t.Deleted && t.Day == batch.Day && ids[t.ID] })
+	for _, t := range moving {
+		t.Day, t.SectionID, t.Deleted = day, sectionID, false
+	}
+	s.insertPasted(anchor, moving)
+	s.Deletions = slices.Delete(s.Deletions, index, index+1)
+	return nil
+}
+
+func (s *state) pasteDestination(day string, args []string, sections []section, now time.Time) (*task, string, error) {
+	var anchor *task
+	sectionID := ""
+	switch {
+	case len(args) == 0:
+	case len(args) == 2 && args[0] == "after":
+		t, err := findTask(s.rows(day), args[1])
+		if err != nil {
+			return nil, "", err
+		}
+		anchor = t
+		sectionID = taskSection(t, sections, now)
+	case len(args) == 2 && args[0] == "section":
+		if _, ok := sectionByID(sections, args[1]); !ok {
+			return nil, "", errors.New("unknown section")
+		}
+		sectionID = args[1]
+	default:
+		return nil, "", errInvalidCommand
+	}
+	if sec, ok := sectionByID(sections, sectionID); ok && sectionEnded(sec, day, now) {
+		return nil, "", errors.New("destination section has already ended")
+	}
+	return anchor, sectionID, nil
+}
+
+func (s *state) insertPasted(anchor *task, tasks []*task) {
 	at := len(s.Tasks)
 	if anchor != nil {
 		if anchor.State == "pending" {
@@ -58,10 +114,5 @@ func (s *state) paste(day string, args []string, sections []section, now time.Ti
 			at = 0
 		}
 	}
-	for _, t := range moving {
-		t.Day, t.SectionID, t.Deleted = day, sectionID, false
-	}
-	s.Tasks = slices.Insert(s.Tasks, at, moving...)
-	s.Deletions = slices.Delete(s.Deletions, index, index+1)
-	return nil
+	s.Tasks = slices.Insert(s.Tasks, at, tasks...)
 }
