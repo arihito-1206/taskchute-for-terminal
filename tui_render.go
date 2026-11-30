@@ -240,6 +240,11 @@ func (m terminal) render(width int) string {
 			line("  " + commandUsage(m.input))
 			words := strings.Fields(m.input)
 			categoryInput = len(words) > 0 && (words[0] == "category" || words[0] == "routine-category")
+			if len(words) >= 2 && words[0] == "routine-estimate" {
+				if r, ok := m.data.Routines[words[1]]; ok {
+					line("  " + categoryTitle(r.Title, r.Category) + " | Est. " + estimateLabel(r.Minutes))
+				}
+			}
 			if len(words) >= 2 && words[1] == "@" && words[0] != "add" && words[0] != "routine-code" {
 				if target := m.targetIn(list); target != nil {
 					line("  @ " + title(target))

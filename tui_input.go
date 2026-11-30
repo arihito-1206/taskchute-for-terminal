@@ -37,6 +37,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 	case "esc":
 		m.fieldEdit = nil
 		m.addSource = nil
+		m.estimateHint = nil
 		m.endEdit = endTimeEdit{}
 		m.mode, m.notice = m.commandReturn, ""
 		m.input, m.inputCursor, m.commandReturn = "", 0, ""
@@ -150,6 +151,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			}
 		}
 		m.addSource = nil
+		m.estimateHint = nil
 		m.input, m.inputCursor, m.commandReturn = "", 0, ""
 	default:
 		if key.Text != "" {
@@ -160,6 +162,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 
 func (m *terminal) openCommand(input string) {
 	m.addSource = nil
+	m.estimateHint = nil
 	m.commandReturn, m.mode, m.input, m.notice = m.mode, modeCommand, input, ""
 	m.inputCursor, m.suggestion = len(input), 0
 }

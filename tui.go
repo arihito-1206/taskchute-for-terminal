@@ -42,6 +42,7 @@ type terminal struct {
 	helpOffset                                           int
 	suggestion                                           int
 	addSource                                            *task
+	estimateHint                                         *estimateSuggestion
 	inputCursor                                          int
 	routineOffset                                        int
 	app                                                  application

@@ -365,7 +365,11 @@ func (m *terminal) normalKey(key string) bool {
 				break
 			}
 		}
-		m.openCommand(prefix)
+		if key == "e" {
+			m.openEstimate(prefix, target.Title, target.RoutineID)
+		} else {
+			m.openCommand(prefix)
+		}
 	}
 	return false
 }

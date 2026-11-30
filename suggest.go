@@ -13,6 +13,31 @@ type inputSuggestion struct {
 	source *task
 }
 
+type estimateSuggestion struct {
+	prefix string
+	choice inputSuggestion
+}
+
+func (m *terminal) openEstimate(prefix, title, routineID string) {
+	m.openCommand(prefix)
+	average, count := m.data.estimateFromHistory(title, routineID, m.now)
+	if count == 0 {
+		return
+	}
+	value := fmt.Sprint(average)
+	if _, err := minutes(value); err != nil {
+		return
+	}
+	label := fmt.Sprintf("%dm · Average of %d completed logs", average, count)
+	if count == 1 {
+		label = fmt.Sprintf("%dm · Last completed log", average)
+	}
+	m.estimateHint = &estimateSuggestion{
+		prefix: strings.TrimSpace(prefix),
+		choice: inputSuggestion{label: label, input: prefix + value},
+	}
+}
+
 func (m terminal) inputSuggestions() []inputSuggestion {
 	if m.mode == modeSearch || m.endEdit.task != nil {
 		return nil
@@ -22,6 +47,9 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 			return m.workCodeSuggestions("", m.input)
 		}
 		return nil
+	}
+	if hint := m.estimateHint; hint != nil && strings.TrimSpace(m.input) == hint.prefix {
+		return []inputSuggestion{hint.choice}
 	}
 	command, body, found := strings.Cut(m.input, " ")
 	if found && (command == "code" || command == "routine-code") {
