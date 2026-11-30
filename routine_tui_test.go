@@ -125,8 +125,12 @@ func TestRoutineRepeatCanBeSetFromTaskList(t *testing.T) {
 	if view := m.render(100); !strings.Contains(view, "@ Read") || !strings.Contains(view, "Actual 00:20:00") {
 		t.Fatalf("command view omitted the selected task or actual time:\n%s", view)
 	}
-	m = sectionPress(m, []rune("weekly:1:tue 30")...)
-	m = sectionPress(m, tea.KeyEnter, 'v')
+	m = typeText(m, "weekly:1:tue 30 from 2026-12-15")
+	m = sectionPress(m, tea.KeyEnter, 'R')
+	if view := m.render(100); !strings.Contains(view, "Routine starts 2026-12-15") {
+		t.Fatalf("command view omitted the saved start date:\n%s", view)
+	}
+	m = sectionPress(m, tea.KeyEsc, 'v')
 	view := m.render(100)
 	if !strings.Contains(view, "tue") || !strings.Contains(view, "00:30") {
 		t.Fatalf("routine view omitted the repeat rule or estimate:\n%s", view)

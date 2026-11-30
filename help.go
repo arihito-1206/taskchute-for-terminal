@@ -27,7 +27,7 @@ var commandGuides = []commandGuide{
 	{"set-end @ [YYYY-MM-DD] HHMM|- [INTERVAL]", "Edit an interval end (1-based, default last) / - resumes the last"},
 	{"reset @", "Clear recorded times and return to Pending."},
 	{"move @ before|after ID", "Reorder a pending task."},
-	{"routine @ REPEAT [MIN]", "daily/2 | weekday | holiday | weekly:1:tue | mon/2 | monthly:1 | monthly:2:tue"},
+	{"routine @ REPEAT [MIN] [from YYYY-MM-DD]", "routine @ daily from 2026-12-15"},
 	{"routine-move ID up|down", "Change the routine order."},
 	{"routine-delete ID", "Stop generating tasks from the routine and keep saved tasks."},
 	{"section @ SECTION|-", "Assign a task to a section / - clears."},

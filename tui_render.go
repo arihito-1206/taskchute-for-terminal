@@ -251,6 +251,9 @@ func (m terminal) render(width int) string {
 					if len(target.Sessions) > 0 {
 						line(fmt.Sprintf("    %s | Actual %s | Est. %s", target.Day, duration(elapsed(target, m.now)), estimateLabel(target.Minutes)))
 					}
+					if r, ok := m.data.Routines[target.RoutineID]; words[0] == "routine" && ok && r.FirstDay != "" {
+						line("    Routine starts " + r.FirstDay)
+					}
 				} else {
 					line("  @ No task selected.")
 				}

@@ -114,3 +114,50 @@ func TestFillPreservesDeletedOccurrence(t *testing.T) {
 		t.Fatalf("unexpected routine occurrences: %+v", s.Tasks)
 	}
 }
+
+func TestRoutineStartDateControlsGenerationWithoutRemovingSavedTasks(t *testing.T) {
+	const sourceDay = "2026-12-01"
+	now := routineDate(t, sourceDay).Add(time.Hour)
+	source := &task{ID: "source", Title: "Read", State: "done", Day: sourceDay,
+		Sessions: []session{{Start: now.Add(-time.Minute), End: &now}}}
+	s := state{Tasks: []*task{source}, Routines: map[string]routine{}}
+	run := func(args ...string) error {
+		return s.apply(sourceDay, "routine", append([]string{source.ID}, args...), now, nil)
+	}
+	if err := run("daily", "from", "2026-12-15"); err != nil {
+		t.Fatal(err)
+	}
+	s.fill("2026-12-14")
+	s.fill("2026-12-15")
+	s.fill("2026-12-16")
+	if len(s.Tasks) != 3 || len(s.rows("2026-12-14")) != 0 ||
+		len(s.rows("2026-12-15")) != 1 || len(s.rows("2026-12-16")) != 1 {
+		t.Fatalf("daily occurrence did not start on December 15: %+v", s.Tasks)
+	}
+	if err := run("daily/2", "25", "from", "2026-12-18"); err != nil {
+		t.Fatal(err)
+	}
+	for _, date := range []string{"2026-02-29", "12-18", "2026-12-8"} {
+		if err := run("daily", "from", date); err == nil {
+			t.Fatalf("accepted invalid date %q", date)
+		}
+	}
+	r := s.Routines[source.RoutineID]
+	if r.FirstDay != "2026-12-18" || r.Repeat != "daily/2" || r.Minutes == nil || *r.Minutes != 25 {
+		t.Fatalf("incorrect saved routine: %+v", r)
+	}
+	for _, date := range []string{"2026-12-17", "2026-12-18", "2026-12-19", "2026-12-20"} {
+		s.fill(date)
+	}
+	if len(s.Tasks) != 5 || len(s.rows("2026-12-17")) != 0 || len(s.rows("2026-12-19")) != 0 ||
+		len(s.rows("2026-12-18")) != 1 || len(s.rows("2026-12-20")) != 1 {
+		t.Fatalf("the new date did not anchor alternate days: %+v", s.Tasks)
+	}
+	if source.State != "done" || len(source.Sessions) != 1 || len(s.rows("2026-12-15")) != 1 ||
+		len(s.rows("2026-12-16")) != 1 {
+		t.Fatal("changing the start date removed previously saved tasks or their logs")
+	}
+	if err := run("daily"); err != nil || s.Routines[source.RoutineID].FirstDay != "2026-12-18" {
+		t.Fatalf("editing the repeat without from should preserve the start date: %v", err)
+	}
+}
