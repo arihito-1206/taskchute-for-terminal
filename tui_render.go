@@ -305,7 +305,7 @@ func (m terminal) render(width int) string {
 			const forecastWidth = 12 // Also fits a date when the estimate crosses midnight.
 			otherColumns := fixedColumns
 			forecastHeader := ""
-			var starts map[string]time.Time
+			var starts map[string]startForecast
 			if m.day == m.now.Format(dateLayout) && width >= fixedColumns+forecastWidth+2+8 {
 				otherColumns += forecastWidth + 2
 				forecastHeader = fmt.Sprintf("%-*s  ", forecastWidth, "FORECAST")

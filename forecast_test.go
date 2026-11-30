@@ -32,9 +32,9 @@ func TestForecastFollowsFullDayOrderAcrossListViews(t *testing.T) {
 		plan                  bool
 		want                  map[string]string
 	}{
-		{name: "list", want: map[string]string{"EarlierTask": "~14:20", "Unestimated": "~14:35", "Later": "—"}},
-		{name: "plan", plan: true, want: map[string]string{"EarlierTask": "~14:20", "Unestimated": "~14:35", "Later": "—"}},
-		{name: "section", section: "current", want: map[string]string{"Unestimated": "~14:35", "Later": "—"}},
+		{name: "list", want: map[string]string{"EarlierTask": "~14:20", "Unestimated": "~14:35", "Later": "~14:35?"}},
+		{name: "plan", plan: true, want: map[string]string{"EarlierTask": "~14:20", "Unestimated": "~14:35", "Later": "~14:35?"}},
+		{name: "section", section: "current", want: map[string]string{"Unestimated": "~14:35", "Later": "~14:35?"}},
 		{name: "search", filter: "Unestimated", want: map[string]string{"Unestimated": "~14:35"}},
 	} {
 		t.Run(view.name, func(t *testing.T) {
@@ -74,14 +74,15 @@ func TestExpectedStartsWhenRunningEstimateIsUnknownOrExhausted(t *testing.T) {
 	running := &task{State: "running", Sessions: []session{{Start: now.Add(-10 * time.Minute)}}}
 	for _, estimate := range []*float64{nil, new(float64)} {
 		running.Minutes = estimate
-		if len(expectedStarts([]*task{pending}, running, now)) != 0 {
-			t.Fatal("estimated a start while the running task had unknown remaining time")
+		got := expectedStarts([]*task{pending}, running, now)[pending.ID]
+		if !got.at.Equal(now) || !got.partial {
+			t.Fatalf("expected a partial forecast at the current time, got %+v", got)
 		}
 	}
 	estimate := 30.0
 	running.Minutes = &estimate
 	starts := expectedStarts([]*task{pending}, running, now)
-	if got := timeLabel(starts[pending.ID], "2026-11-26", time.UTC); got != "11/27 00:15" {
+	if got := timeLabel(starts[pending.ID].at, "2026-11-26", time.UTC); got != "11/27 00:15" {
 		t.Fatalf("midnight rollover = %q", got)
 	}
 }

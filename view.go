@@ -157,8 +157,19 @@ func formatTask(t *task, now time.Time) taskOutput {
 	return item
 }
 
-func forecastLabel(task *task, start time.Time, width int, location *time.Location) string {
-	label := "~" + timeLabel(start, task.Day, location)
+type startForecast struct {
+	at      time.Time
+	partial bool // Preceding work with unknown duration was omitted.
+}
+
+func forecastLabel(task *task, forecast startForecast, width int, location *time.Location) string {
+	label := "~" + timeLabel(forecast.at, task.Day, location)
+	if forecast.partial {
+		label += "?"
+		if len(label) > width {
+			label = strings.TrimPrefix(label, "~")
+		}
+	}
 	if task.ScheduledStart == "" {
 		return label
 	}
@@ -166,39 +177,44 @@ func forecastLabel(task *task, start time.Time, width int, location *time.Locati
 	if err != nil {
 		return label
 	}
-	late := start.Truncate(time.Minute).Sub(at) / time.Minute
+	late := forecast.at.Truncate(time.Minute).Sub(at) / time.Minute
 	if late <= 0 {
 		return label
 	}
 	overrun := fmt.Sprintf("+%dm", late)
 	if len(label)+1+len(overrun) > width {
+		if forecast.partial {
+			overrun += "?"
+		}
 		return overrun
 	}
 	return label + " " + overrun
 }
 
 // expectedStarts follows the full day's pending order after the active task.
-func expectedStarts(rows []*task, running *task, now time.Time) map[string]time.Time {
-	start := now
+func expectedStarts(rows []*task, running *task, now time.Time) map[string]startForecast {
+	cursor := startForecast{at: now}
 	if running != nil {
 		active := formatTask(running, now)
 		if active.Remaining == nil || *active.Remaining <= 0 {
-			return nil
+			cursor.partial = true
+		} else {
+			cursor.at = cursor.at.Add(time.Duration(*active.Remaining * float64(time.Second)))
 		}
-		start = start.Add(time.Duration(*active.Remaining * float64(time.Second)))
 	}
 
-	starts := make(map[string]time.Time)
+	starts := make(map[string]startForecast)
 	for _, task := range rows {
 		if task.State != "pending" {
 			continue
 		}
-		starts[task.ID] = start
+		starts[task.ID] = cursor
 		item := formatTask(task, now)
 		if item.Remaining == nil {
-			break
+			cursor.partial = true
+			continue
 		}
-		start = start.Add(time.Duration(*item.Remaining * float64(time.Second)))
+		cursor.at = cursor.at.Add(time.Duration(*item.Remaining * float64(time.Second)))
 	}
 	return starts
 }

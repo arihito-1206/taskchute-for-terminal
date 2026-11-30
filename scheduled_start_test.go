@@ -102,7 +102,11 @@ func TestScheduledStartForecastShowsOverrunWithoutChangingForecastOrder(t *testi
 	}
 	first.Minutes = nil
 	if output := ansi.Strip(m.render(100)); !strings.Contains(output, "@15:00 Design review") ||
-		!strings.Contains(output, "—") || strings.Contains(output, "+10m") {
-		t.Fatalf("fixed time should remain visible with unknown forecast:\n%s", output)
+		!strings.Contains(output, "~14:40?") || strings.Contains(output, "+10m") {
+		t.Fatalf("fixed time should remain visible with a partial forecast:\n%s", output)
+	}
+	m.now = now.Add(30 * time.Minute)
+	if output := ansi.Strip(m.render(100)); !strings.Contains(output, "~15:10? +10m") {
+		t.Fatalf("partial forecast should still show the appointment overrun:\n%s", output)
 	}
 }
