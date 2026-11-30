@@ -87,6 +87,62 @@ func (m *terminal) applyTaskOperator(operator string, rows []*task) {
 	}
 }
 
+// handleListPrefix handles the vim-style count prefix and the d/y/c/C pending
+// operators while the task list has focus. It reports whether key was fully
+// consumed; when false, normalKey's main switch still runs for that key.
+func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool {
+	if !m.list {
+		return false
+	}
+	if operator := m.taskOperator; operator != "" {
+		count := max(1, m.count)
+		m.count, m.taskOperator, m.notice = 0, "", ""
+		if key == operator && target != nil {
+			end := m.selected + min(count, len(rows)-m.selected)
+			m.applyTaskOperator(operator, rows[m.selected:end])
+			return true
+		}
+		return key == "esc"
+	}
+	if digit, err := strconv.Atoi(key); err == nil && len(key) == 1 {
+		m.count = min(len(rows)+1, m.count*10+digit)
+		m.notice = fmt.Sprintf("%d | dd cut · yy copy · c category · C code · b section", m.count)
+		return true
+	}
+	if (key == "d" || key == "y") && target != nil {
+		m.taskOperator = key
+		m.notice = "Press d again to cut | Esc cancels"
+		if key == "y" {
+			m.notice = "Press y again to copy | Esc cancels"
+		}
+		return true
+	}
+	if key == "C" || (key == "c" && m.count > 0) {
+		count := max(1, m.count)
+		m.count = 0
+		if target == nil {
+			m.notice = "No task selected."
+			return true
+		}
+		field := "category"
+		if key == "C" {
+			field = "code"
+		}
+		edit := &taskFieldEdit{field: field, day: m.day}
+		for _, t := range rows[m.selected:min(m.selected+count, len(rows))] {
+			edit.ids = append(edit.ids, t.ID)
+			edit.titles = append(edit.titles, t.Title)
+		}
+		m.openCommand("")
+		m.fieldEdit = edit
+		return true
+	}
+	if m.count != 0 && key != "b" {
+		m.count, m.notice = 0, ""
+	}
+	return false
+}
+
 func (m *terminal) normalKey(key string) bool {
 	if m.mode == modeTimeline {
 		m.timelineKey(key)
@@ -117,51 +173,8 @@ func (m *terminal) normalKey(key string) bool {
 	list := m.taskList()
 	rows := list.rows
 	target := m.targetIn(list)
-	if m.list {
-		if operator := m.taskOperator; operator != "" {
-			count := max(1, m.count)
-			m.count, m.taskOperator, m.notice = 0, "", ""
-			if key == operator && target != nil {
-				end := m.selected + min(count, len(rows)-m.selected)
-				m.applyTaskOperator(operator, rows[m.selected:end])
-				return false
-			}
-			if key == "esc" {
-				return false
-			}
-		} else if digit, err := strconv.Atoi(key); err == nil && len(key) == 1 {
-			m.count = min(len(rows)+1, m.count*10+digit)
-			m.notice = fmt.Sprintf("%d | dd cut · yy copy · c category · C code · b section", m.count)
-			return false
-		} else if (key == "d" || key == "y") && target != nil {
-			m.taskOperator = key
-			m.notice = "Press d again to cut | Esc cancels"
-			if key == "y" {
-				m.notice = "Press y again to copy | Esc cancels"
-			}
-			return false
-		} else if key == "C" || (key == "c" && m.count > 0) {
-			count := max(1, m.count)
-			m.count = 0
-			if target == nil {
-				m.notice = "No task selected."
-				return false
-			}
-			field := "category"
-			if key == "C" {
-				field = "code"
-			}
-			edit := &taskFieldEdit{field: field, day: m.day}
-			for _, t := range rows[m.selected:min(m.selected+count, len(rows))] {
-				edit.ids = append(edit.ids, t.ID)
-				edit.titles = append(edit.titles, t.Title)
-			}
-			m.openCommand("")
-			m.fieldEdit = edit
-			return false
-		} else if m.count != 0 && key != "b" {
-			m.count, m.notice = 0, ""
-		}
+	if m.handleListPrefix(key, rows, target) {
+		return false
 	}
 	switch key {
 	case "q":
@@ -205,6 +218,8 @@ func (m *terminal) normalKey(key string) bool {
 		}
 		m.showList(s.ID, target)
 		m.notice = ""
+	// The composed characters ("˙", "¬", "†", "ß" below) are what some terminals
+	// report for Option+letter on macOS instead of "alt+<letter>"; keep both.
 	case "alt+h", "˙":
 		m.changeDay(-1)
 	case "alt+l", "¬":

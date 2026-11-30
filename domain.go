@@ -112,7 +112,9 @@ func parseWorkCode(cmd string, args []string) (string, error) {
 
 func identifier() string {
 	var bytes [16]byte
-	rand.Read(bytes[:])
+	if _, err := rand.Read(bytes[:]); err != nil {
+		panic(err)
+	}
 	return hex.EncodeToString(bytes[:])
 }
 
@@ -363,12 +365,12 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 		if t.State == "done" || t.legacyPaused() {
 			// Keep execution history on the original task.
 			t.State = "done"
-			copy := *t
-			copy.ID = identifier()
-			copy.Sessions = nil
-			copy.Notes = nil
-			copy.ScheduledStart = ""
-			t = &copy
+			clone := *t
+			clone.ID = identifier()
+			clone.Sessions = nil
+			clone.Notes = nil
+			clone.ScheduledStart = ""
+			t = &clone
 			s.Tasks = append(s.Tasks, t)
 		}
 		t.State = "running"
