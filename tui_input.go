@@ -11,8 +11,9 @@ import (
 
 func (m *terminal) edit(key tea.KeyPressMsg) {
 	name := key.String()
+	projectInput := m.isProjectInput()
 	var matches []inputSuggestion
-	if name == "tab" || name == "up" || name == "down" {
+	if name == "tab" || name == "up" || name == "down" || (name == "enter" && m.suggestionActive && projectInput) {
 		matches = m.inputSuggestions()
 	}
 	if len(matches) > 0 {
@@ -22,17 +23,28 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			if name == "up" {
 				step = -1
 			}
-			m.suggestion = (m.suggestion + step + len(matches)) % len(matches)
+			if projectInput && !m.suggestionActive {
+				m.suggestion = 0
+				if step == -1 {
+					m.suggestion = len(matches) - 1
+				}
+			} else {
+				m.suggestion = (m.suggestion + step + len(matches)) % len(matches)
+			}
+			m.suggestionActive = projectInput
 			return
 		case "tab":
 			choice := matches[m.suggestion%len(matches)]
 			m.input, m.addSource = choice.input, choice.source
 			m.inputCursor = len(m.input)
-			m.suggestion = 0
+			m.suggestion, m.suggestionActive = 0, false
 			return
+		case "enter":
+			m.input = matches[m.suggestion%len(matches)].input
+			m.inputCursor = len(m.input)
 		}
 	}
-	m.suggestion = 0
+	m.suggestion, m.suggestionActive = 0, false
 	switch name {
 	case "esc":
 		m.fieldEdit = nil
@@ -83,7 +95,8 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			return
 		}
 		parts := strings.Fields(input)
-		cmd, args := parts[0], parts[1:]
+		rawCommand, args := parts[0], parts[1:]
+		cmd := normalizeProjectCommand(rawCommand)
 		if cmd == "start" && len(args) == 0 && (len(m.app.sections) > 0 || m.filter != "") {
 			next := firstPending(m.visibleRows())
 			if next != nil {
@@ -97,14 +110,15 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			}
 		}
 		switch {
-		case cmd == "code" && len(args) == 1:
+		case cmd == "project" && len(args) == 1 && args[0] != "@":
 			args = []string{"@", args[0]}
-		case (cmd == "code" || cmd == "routine-code") && len(args) >= 2:
-			body := strings.TrimSpace(strings.TrimPrefix(input, cmd))
+		case (cmd == "project" || cmd == "routine-project") && len(args) >= 2:
+			body := strings.TrimSpace(strings.TrimPrefix(input, rawCommand))
 			args = []string{args[0], strings.TrimSpace(strings.TrimPrefix(body, args[0]))}
 		}
 		for i, arg := range args {
-			if cmd != "add" && cmd != "routine-code" && ((cmd != "code" && cmd != "rename") || i == 0) && arg == "@" {
+			if arg == "@" && cmd != "add" && cmd != "routine-project" &&
+				((cmd != "project" && cmd != "rename") || i == 0) && !(cmd == "batch-project" && i == 0) {
 				target := m.target()
 				if target == nil {
 					m.notice = "No task selected."
@@ -134,7 +148,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			executeCmd := cmd
 			if source := m.addSuggestionSource(input); source != nil {
 				executeCmd = "add-with-fields"
-				args = append([]string{source.Category, source.WorkCode}, args...)
+				args = append([]string{source.Category, source.Project}, args...)
 			}
 			if !m.execute(executeCmd, args...) {
 				return
@@ -164,12 +178,12 @@ func (m *terminal) openCommand(input string) {
 	m.addSource = nil
 	m.estimateHint = nil
 	m.commandReturn, m.mode, m.input, m.notice = m.mode, modeCommand, input, ""
-	m.inputCursor, m.suggestion = len(input), 0
+	m.inputCursor, m.suggestion, m.suggestionActive = len(input), 0, false
 }
 
 func (m terminal) addSuggestionSource(input string) *task {
 	source := m.addSource
-	if source == nil || (source.Category == "" && source.WorkCode == "") {
+	if source == nil || (source.Category == "" && source.Project == "") {
 		return nil
 	}
 	words := strings.Fields(input)

@@ -43,25 +43,37 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 		return nil
 	}
 	if m.fieldEdit != nil {
-		if m.fieldEdit.field == "code" {
-			return m.workCodeSuggestions("", m.input)
+		if m.fieldEdit.field == "project" {
+			return m.projectSuggestions("", m.input, m.fieldEdit.current)
 		}
 		return nil
 	}
 	if hint := m.estimateHint; hint != nil && strings.TrimSpace(m.input) == hint.prefix {
 		return []inputSuggestion{hint.choice}
 	}
-	command, body, found := strings.Cut(m.input, " ")
-	if found && (command == "code" || command == "routine-code") {
+	command, body, found := strings.Cut(strings.TrimLeft(m.input, " "), " ")
+	if found && m.isProjectInput() {
 		body = strings.TrimLeft(body, " ")
 		target, query, separated := strings.Cut(body, " ")
-		if command == "code" && !separated && target != "@" {
-			return m.workCodeSuggestions("code @ ", target)
+		if normalizeProjectCommand(command) == "routine-project" {
+			r, ok := m.data.Routines[target]
+			if ok {
+				return m.projectSuggestions(command+" "+target+" ", query, r.Project)
+			}
+			return nil
 		}
-		if target != "" && (separated || target == "@") {
-			return m.workCodeSuggestions(command+" "+target+" ", query)
+		if !separated && target != "@" {
+			target, query = "@", target
 		}
-		return nil
+		var current string
+		if target == "@" {
+			if t := m.target(); t != nil {
+				current = t.Project
+			}
+		} else if t, err := findTask(m.data.rows(m.day), target); err == nil {
+			current = t.Project
+		}
+		return m.projectSuggestions(command+" "+target+" ", query, current)
 	}
 	if words := strings.Fields(m.input); len(words) >= 3 && words[0] == "rename" {
 		prefix := "rename " + words[1] + " "
@@ -75,22 +87,54 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 	return m.addSuggestions()
 }
 
-func (m terminal) workCodeSuggestions(prefix, input string) []inputSuggestion {
+func (m terminal) isProjectInput() bool {
+	if m.mode != modeCommand || m.endEdit.task != nil {
+		return false
+	}
+	if m.fieldEdit != nil {
+		return m.fieldEdit.field == "project"
+	}
+	command, _, _ := strings.Cut(strings.TrimLeft(m.input, " "), " ")
+	switch normalizeProjectCommand(command) {
+	case "project", "routine-project":
+		return true
+	}
+	return false
+}
+
+func (m terminal) projectSuggestions(prefix, input, current string) []inputSuggestion {
+	const limit = 5
 	query := strings.ToLower(strings.TrimSpace(input))
 	seen := make(map[string]bool)
 	var matches []inputSuggestion
-	for i := len(m.data.Tasks) - 1; i >= 0 && len(matches) < 5; i-- {
+	add := func(project string, current bool) {
+		if project == "" || project == "-" || strings.ContainsFunc(project, unicode.IsControl) ||
+			!containsFold(project, query) {
+			return
+		}
+		key := strings.ToLower(project)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		label := project
+		if current {
+			label += " · Current"
+		}
+		matches = append(matches, inputSuggestion{label: label, input: prefix + project})
+	}
+	add(current, true)
+	for i := len(m.data.Tasks) - 1; i >= 0 && len(matches) < limit; i-- {
 		t := m.data.Tasks[i]
-		if t.Deleted || t.Day > m.day || t.WorkCode == "" || strings.ContainsFunc(t.WorkCode, unicode.IsControl) {
-			continue
+		if !t.Deleted && t.Day <= m.day {
+			add(t.Project, false)
 		}
-		if !containsFold(t.WorkCode, query) {
-			continue
-		}
-		if code := strings.ToLower(t.WorkCode); !seen[code] {
-			seen[code] = true
-			matches = append(matches, inputSuggestion{label: t.WorkCode, input: prefix + t.WorkCode})
-		}
+	}
+	for i := len(m.data.Order) - 1; i >= 0 && len(matches) < limit; i-- {
+		add(m.data.Routines[m.data.Order[i]].Project, false)
+	}
+	if query == "" || query == "-" {
+		matches = append(matches, inputSuggestion{label: "- · Clear project", input: prefix + "-"})
 	}
 	return matches
 }

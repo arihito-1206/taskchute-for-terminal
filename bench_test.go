@@ -31,7 +31,7 @@ func benchRepo(b *testing.B, n int) (repository, *state) {
 	for i, t := range m.data.Tasks {
 		start := m.now.Add(-time.Duration(i) * time.Minute)
 		end := start.Add(10 * time.Minute)
-		t.State, t.Sessions, t.Category, t.WorkCode = "done", []session{{Start: start, End: &end}}, "work", "HubSpot Design"
+		t.State, t.Sessions, t.Category, t.Project = "done", []session{{Start: start, End: &end}}, "work", "HubSpot Design"
 	}
 	repo := repository{path: filepath.Join(b.TempDir(), "tasks.json")}
 	if err := repo.save(m.data); err != nil {

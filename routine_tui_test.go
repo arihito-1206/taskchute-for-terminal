@@ -85,28 +85,45 @@ func TestRoutineViewportPagesThroughEmptyGroups(t *testing.T) {
 	}
 }
 
-func TestRoutineWorkCodeEditingReturnsToRoutineList(t *testing.T) {
+func TestRoutineProjectEditingReturnsToRoutineList(t *testing.T) {
 	now := time.Now()
 	day := now.Format(dateLayout)
 	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
-	s := &state{Schema: 1, Tasks: []*task{}, Order: []string{"r1"}, Routines: map[string]routine{
-		"r1": {ID: "r1", Title: "Read", WorkCode: "PJ-04", FirstDay: day},
-	}}
+	s := &state{Schema: 1, Tasks: []*task{{ID: "past-task", Day: day, State: "done", Project: "Shared Office"}},
+		Order: []string{"r1"}, Routines: map[string]routine{
+			"r1": {ID: "r1", Title: "Read", Project: "PJ-04", FirstDay: day},
+		}}
 	if err := repo.save(s); err != nil {
 		t.Fatal(err)
 	}
 	m := terminal{app: application{store: repo}, data: s, day: day, now: now}
-	m = sectionPress(m, 'v', 'C')
-	if m.input != "routine-code r1 PJ-04" {
-		t.Fatalf("did not prefill the current code: %q", m.input)
+	m = sectionPress(m, 'v', 'P')
+	if view := m.render(100); m.input != "routine-project r1 " || !strings.Contains(view, "PJ-04 · Current") ||
+		!strings.Contains(view, "Shared Office") || !strings.Contains(view, "Clear project") {
+		t.Fatalf("missing initial project choices:\n%s", view)
 	}
-	m = sectionPress(m, '2', tea.KeyEnter)
-	if m.mode != "routines" || m.data.Routines["r1"].WorkCode != "PJ-042" {
+	m = typeText(m, "office")
+	m = sectionPress(m, tea.KeyDown, tea.KeyEnter)
+	if m.mode != "routines" || m.data.Routines["r1"].Project != "Shared Office" {
 		t.Fatalf("edit did not save and return to routines: %q", m.mode)
 	}
-	m = sectionPress(m, 'C', tea.KeyEsc)
-	if m.mode != "routines" || m.data.Routines["r1"].WorkCode != "PJ-042" {
+	m = sectionPress(m, 'P', tea.KeyEsc)
+	if m.mode != "routines" || m.data.Routines["r1"].Project != "Shared Office" {
 		t.Fatal("cancel did not return to routines")
+	}
+	for _, command := range []string{"routine-project", "routine-code"} {
+		m = sectionPress(m, tea.KeyEsc, ':')
+		want := command + " @  Hub"
+		m = typeText(m, command+" r1 "+want)
+		m = sectionPress(m, tea.KeyEnter)
+		if m.mode != "" || m.data.Routines["r1"].Project != want {
+			t.Fatalf("%s did not preserve project spaces or @: %q", command, m.notice)
+		}
+		m = sectionPress(m, 'v')
+	}
+	m = sectionPress(m, 'P', '-', tea.KeyEnter)
+	if m.mode != "routines" || m.data.Routines["r1"].Project != "" {
+		t.Fatal("typing - did not clear the routine project")
 	}
 }
 

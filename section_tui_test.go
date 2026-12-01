@@ -256,28 +256,28 @@ func TestGroupedListPagesThroughEmptySections(t *testing.T) {
 	}
 }
 
-func TestTaskListOnlyShowsSelectedWorkCode(t *testing.T) {
+func TestTaskListOnlyShowsSelectedProject(t *testing.T) {
 	now := time.Now()
 	day := now.Format(dateLayout)
 	m := terminal{day: day, now: now, list: true, height: 14, data: &state{Tasks: []*task{
-		{ID: "active", Day: day, Title: "Active", WorkCode: "PJ-ACTIVE", State: "running", Sessions: []session{{Start: now}}},
-		{ID: "next", Day: day, Title: "Next task", WorkCode: "PJ-NEXT", State: "pending"},
+		{ID: "active", Day: day, Title: "Active", Project: "PJ-ACTIVE", State: "running", Sessions: []session{{Start: now}}},
+		{ID: "next", Day: day, Title: "Next task", Project: "PJ-NEXT", State: "pending"},
 		{ID: "plain", Day: day, Title: "Plain task", State: "pending"},
 	}}}
 	view := m.render(80)
-	if strings.Count(view, "🔖") != 2 || !strings.Contains(view, "└ Code PJ-ACTIVE") ||
+	if strings.Count(view, "◆") != 2 || !strings.Contains(view, "└ Project PJ-ACTIVE") ||
 		strings.Contains(view, "[PJ-ACTIVE]") || strings.Contains(view, "PJ-NEXT") {
-		t.Fatalf("unexpected work code display:\n%s", view)
+		t.Fatalf("unexpected project display:\n%s", view)
 	}
 	m = sectionPress(m, 'j')
 	view = m.render(80)
-	if !strings.Contains(view, "└ Code PJ-NEXT") || strings.Contains(view, "PJ-ACTIVE") {
-		t.Fatalf("work code details did not follow selection:\n%s", view)
+	if !strings.Contains(view, "└ Project PJ-NEXT") || strings.Contains(view, "PJ-ACTIVE") {
+		t.Fatalf("project details did not follow selection:\n%s", view)
 	}
 	m = sectionPress(m, 'j')
 	view = m.render(80)
-	if strings.Contains(view, "└ Code") || strings.Contains(view, "PJ-") {
-		t.Fatalf("plain task has work code details:\n%s", view)
+	if strings.Contains(view, "└ Project") || strings.Contains(view, "PJ-") {
+		t.Fatalf("plain task has project details:\n%s", view)
 	}
 }
 
@@ -318,31 +318,47 @@ func TestCountedTaskFields(t *testing.T) {
 	}
 	m := terminal{app: application{store: repo, sections: []section{{ID: "am"}, {ID: "pm"}}}, day: day, now: now, data: s, list: true, sectionID: "am"}
 	m = sectionPress(m, '2', 'c', 'h', 'o', 'm', 'e', tea.KeyEnter)
-	m = sectionPress(m, '9', 'C', 'P', ' ', '1', tea.KeyEnter)
-	m = sectionPress(m, '2', 'C', '-', tea.KeyEsc)
+	m = sectionPress(m, '9', 'P', 'P', ' ', '1', tea.KeyEnter)
+	m = sectionPress(m, '2', 'P', '-', tea.KeyEsc)
 	saved, err := repo.load(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, task := range saved.Tasks {
-		if task.SectionID == "am" && (task.Category != "home" || task.WorkCode != "P 1") {
+		if task.SectionID == "am" && (task.Category != "home" || task.Project != "P 1") {
 			t.Fatalf("selected task not updated: %+v", task)
 		}
-		if task.SectionID == "pm" && (task.Category != "" || task.WorkCode != "") {
+		if task.SectionID == "pm" && (task.Category != "" || task.Project != "") {
 			t.Fatal("changed filtered task")
 		}
 	}
-	m = sectionPress(m, ':', 'c', 'o', 'd', 'e', ' ', '@', ' ', 'P', ' ', ' ', '2', tea.KeyEnter)
-	if m.mode != "" || m.target().WorkCode != "P  2" {
-		t.Fatalf("explicit target did not preserve spaces: %q", m.notice)
+	m = sectionPress(m, 'P')
+	if view := m.render(100); !strings.Contains(view, "P 1 · Current") || !strings.Contains(view, "Clear project") {
+		t.Fatalf("missing initial project choices:\n%s", view)
+	}
+	m = sectionPress(m, tea.KeyEsc, ':')
+	m = typeText(m, "project @ P  @  2")
+	m = sectionPress(m, tea.KeyEnter)
+	if m.mode != "" || m.target().Project != "P  @  2" {
+		t.Fatalf("explicit target did not preserve spaces or @: %q", m.notice)
+	}
+	m = sectionPress(m, ':')
+	m = typeText(m, "code @ @")
+	m = sectionPress(m, tea.KeyEnter)
+	if m.mode != "" || m.target().Project != "@" {
+		t.Fatalf("legacy alias did not preserve a single literal @: %q", m.notice)
 	}
 	m = sectionPress(m, ':', 'c', 'o', 'd', 'e', ' ', 'P', '3', tea.KeyEnter)
-	if m.mode != "" || m.target().WorkCode != "P3" {
+	if m.mode != "" || m.target().Project != "P3" {
 		t.Fatalf("single-word shorthand no longer works: %q", m.notice)
 	}
-	m = sectionPress(m, 'C', '1', tea.KeyTab, tea.KeyEnter)
-	if m.mode != "" || m.target().WorkCode != "P 1" {
-		t.Fatalf("could not complete a previously used work code: %q", m.notice)
+	m = sectionPress(m, 'P', '1', tea.KeyDown, tea.KeyEnter)
+	if m.mode != "" || m.target().Project != "P 1" {
+		t.Fatalf("could not select a previously used project: %q", m.notice)
+	}
+	m = sectionPress(m, 'P', tea.KeyUp, tea.KeyEnter)
+	if m.mode != "" || m.target().Project != "" {
+		t.Fatalf("could not select the clear candidate: %q", m.notice)
 	}
 }
 
@@ -353,7 +369,7 @@ func TestSearchKeepsSectionAndLimitsCountedActions(t *testing.T) {
 	data := &state{Schema: 1, Tasks: []*task{
 		{ID: "alpha", Day: day, Title: "Design Alpha", State: "pending", SectionID: "today"},
 		{ID: "hidden", Day: day, Title: "Hidden", State: "pending", SectionID: "today"},
-		{ID: "beta", Day: day, Title: "Beta", WorkCode: "DESIGN", State: "pending", SectionID: "today"},
+		{ID: "beta", Day: day, Title: "Beta", Project: "DESIGN", State: "pending", SectionID: "today"},
 		{ID: "outside", Day: day, Title: "Design Outside", State: "pending"},
 	}}
 	if err := repo.save(data); err != nil {
@@ -364,7 +380,7 @@ func TestSearchKeepsSectionAndLimitsCountedActions(t *testing.T) {
 	}}, data: data, now: now, day: day, width: 100}
 	m = sectionPress(m, 'L', '/', 'd', 'e', 's', 'i', 'g', 'n')
 	if len(m.visibleRows()) != 2 || m.View().Cursor == nil {
-		t.Fatal("search did not filter by title and code within the section")
+		t.Fatal("search did not filter by title and project within the section")
 	}
 	m = sectionPress(m, tea.KeyEnter, '/', 'x', tea.KeyEsc)
 	if m.mode != "" || m.filter != "design" || len(m.visibleRows()) != 2 {

@@ -57,9 +57,9 @@ func TestFilteredCountedActionsUseVisibleRows(t *testing.T) {
 		t.Fatalf("filter rows = %d", got)
 	}
 	// visible order: m2, m3 (morning), a1 (afternoon)
-	m = sectionPress(m, '2', 'C')
+	m = sectionPress(m, '2', 'P')
 	if m.fieldEdit == nil || strings.Join(m.fieldEdit.ids, ",") != "m2,m3" {
-		t.Fatalf("2C targets %+v", m.fieldEdit)
+		t.Fatalf("2P targets %+v", m.fieldEdit)
 	}
 	m = typeText(m, "HubSpot Design")
 	m = sectionPress(m, tea.KeyEnter)
@@ -69,8 +69,8 @@ func TestFilteredCountedActionsUseVisibleRows(t *testing.T) {
 		if item.ID == "m2" || item.ID == "m3" {
 			want = "HubSpot Design"
 		}
-		if item.WorkCode != want {
-			t.Errorf("%s code = %q want %q", item.ID, item.WorkCode, want)
+		if item.Project != want {
+			t.Errorf("%s project = %q want %q", item.ID, item.Project, want)
 		}
 	}
 	m = sectionPress(m, 'g', '2', 'd', 'd')
@@ -126,8 +126,8 @@ func TestRenameCompletesTaskTitleWithoutCopyingOtherFields(t *testing.T) {
 		t.Run(command, func(t *testing.T) {
 			estimate := 15.0
 			m, repo := reviewTerminal(t, []*task{
-				{ID: "target", Title: "Draft", Minutes: &estimate, Category: "work", WorkCode: "Current"},
-				{ID: "history", Title: "Review @ Office", Category: "home", WorkCode: "Previous"},
+				{ID: "target", Title: "Draft", Minutes: &estimate, Category: "work", Project: "Current"},
+				{ID: "history", Title: "Review @ Office", Category: "home", Project: "Previous"},
 				{ID: "partial", Title: "Team Review"},
 				{ID: "deleted", Title: "Review Later", Deleted: true},
 			})
@@ -149,7 +149,7 @@ func TestRenameCompletesTaskTitleWithoutCopyingOtherFields(t *testing.T) {
 				t.Fatal(err)
 			}
 			target := s.Tasks[0]
-			if target.Title != "Review @ Office" || target.Category != "work" || target.WorkCode != "Current" ||
+			if target.Title != "Review @ Office" || target.Category != "work" || target.Project != "Current" ||
 				target.Minutes == nil || *target.Minutes != estimate {
 				t.Fatalf("rename did not update only the title: %+v (notice: %s)", target, m.notice)
 			}

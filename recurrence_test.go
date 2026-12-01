@@ -71,7 +71,7 @@ func TestEditingLegacyRoutineEstablishesMissingRecurrenceAnchor(t *testing.T) {
 	now := routineDate(t, day)
 	selected := &task{ID: "existing", Day: day, RoutineID: "r1", State: "pending", SectionID: "morning"}
 	s := &state{Tasks: []*task{selected}, Order: []string{"r1"}, Routines: map[string]routine{
-		"r1": {ID: "r1", Days: []string{"fri"}, WorkCode: "PJ1", SectionID: "evening"},
+		"r1": {ID: "r1", Days: []string{"fri"}, Project: "PJ1", SectionID: "evening"},
 	}}
 	if err := s.apply(day, "routine", []string{selected.ID, "daily/2"}, now, nil); err != nil {
 		t.Fatal(err)
@@ -86,7 +86,7 @@ func TestEditingLegacyRoutineEstablishesMissingRecurrenceAnchor(t *testing.T) {
 		t.Fatal("recurrence edit replaced an existing task or filled a skipped day")
 	}
 	generated := s.Tasks[1]
-	if generated.Day != "2026-11-22" || generated.SectionID != "evening" || generated.WorkCode != "PJ1" {
+	if generated.Day != "2026-11-22" || generated.SectionID != "evening" || generated.Project != "PJ1" {
 		t.Fatalf("generated task did not inherit routine defaults: %+v", generated)
 	}
 }

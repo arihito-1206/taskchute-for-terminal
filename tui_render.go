@@ -210,8 +210,8 @@ func (m terminal) render(width int) string {
 	fmt.Fprintln(&b, m.dayProgress(width, dayRows))
 	if t := running; t != nil && len(t.Sessions) > 0 {
 		details := "  Started " + timeLabel(t.Sessions[0].Start, m.day, m.now.Location()) + " | Est. " + estimateLabel(t.Minutes)
-		if t.WorkCode != "" && !(m.list && m.mode == "") {
-			details += " | Code " + terminalText(t.WorkCode, false)
+		if t.Project != "" && !(m.list && m.mode == "") {
+			details += " | Project " + terminalText(t.Project, false)
 		}
 		line(details)
 		if bar := estimateProgress(t, m.now, width); bar != "" {
@@ -264,7 +264,7 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 				}
 			}
 		}
-		if len(words) >= 2 && words[1] == "@" && words[0] != "add" && words[0] != "routine-code" {
+		if len(words) >= 2 && words[1] == "@" && words[0] != "add" && normalizeProjectCommand(words[0]) != "routine-project" {
 			if target := m.targetIn(list); target != nil {
 				line("  @ " + title(target))
 				if len(target.Sessions) > 0 {
@@ -285,8 +285,8 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 		if source.Category != "" {
 			fields = append(fields, "Category "+source.Category)
 		}
-		if source.WorkCode != "" {
-			fields = append(fields, "Code "+source.WorkCode)
+		if source.Project != "" {
+			fields = append(fields, "Project "+source.Project)
 		}
 		line("  " + strings.Join(fields, " | "))
 	}
@@ -295,10 +295,16 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 		line("  ☕ rest / 休憩 · 🍖 meal / 食事 · 👪 family / 家族 | - clears")
 	}
 	if matches := m.inputSuggestions(); len(matches) > 0 {
-		line("  Tab completes | Up/Down select")
+		projectInput := m.isProjectInput()
+		switch {
+		case projectInput:
+			line("  Up/Down select | Enter saves | Tab completes")
+		default:
+			line("  Tab completes | Up/Down select")
+		}
 		for i, name := range matches {
 			marker := "    "
-			if i == m.suggestion%len(matches) {
+			if (!projectInput || m.suggestionActive) && i == m.suggestion%len(matches) {
 				marker = "  > "
 			}
 			line(marker + name.label)
@@ -368,9 +374,9 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 		}
 	}
 	list.draw(m.offset, m.room(), width, headerLine, func(i int, task *task) {
-		codeLabel := ""
-		if task.WorkCode != "" {
-			codeLabel = "🔖"
+		projectLabel := ""
+		if task.Project != "" {
+			projectLabel = "◆"
 		}
 		forecastColumn := ""
 		if forecastHeader != "" {
@@ -383,7 +389,7 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 			}
 			forecastColumn = fmt.Sprintf("%-*s  ", forecastWidth, label)
 		}
-		text := row(task, m.day, m.now, titleWidth, title(task), codeLabel, forecastColumn)
+		text := row(task, m.day, m.now, titleWidth, title(task), projectLabel, forecastColumn)
 		prefix := "  "
 		if i == m.selected {
 			prefix = "> "
@@ -416,8 +422,8 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 					details = append(details, "Former routine")
 				}
 			}
-			if task.WorkCode != "" {
-				details = append(details, "Code "+task.WorkCode)
+			if task.Project != "" {
+				details = append(details, "Project "+task.Project)
 			}
 			if len(details) > 0 {
 				detail := "           └ " + strings.Join(details, " │ ")
@@ -430,7 +436,7 @@ func (m terminal) renderTaskList(b *strings.Builder, line func(string), headerLi
 			}
 		}
 	}, visibleCapacity)
-	line("  j/k select | f focus | J/K move | b section | / filter | yy copy | dd cut | p paste | U undo")
+	line("  j/k select | f focus | J/K move | P project | b section | / filter | yy copy | dd cut | p paste | U undo")
 }
 
 func runningBand(text string, width int) string {

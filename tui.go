@@ -29,8 +29,8 @@ const (
 type taskList = sectionList[*task]
 
 type taskFieldEdit struct {
-	field, day  string
-	ids, titles []string
+	field, day, current string
+	ids, titles         []string
 }
 
 type terminal struct {
@@ -41,6 +41,7 @@ type terminal struct {
 	timelineOffset                                       int
 	helpOffset                                           int
 	suggestion                                           int
+	suggestionActive                                     bool
 	addSource                                            *task
 	estimateHint                                         *estimateSuggestion
 	inputCursor                                          int
@@ -211,7 +212,7 @@ func (m terminal) taskListFor(rows []*task, query string, remainingOnly bool) ta
 		query = strings.ToLower(query)
 		rows = slices.DeleteFunc(rows, func(t *task) bool {
 			return !strings.Contains(strings.ToLower(t.Title), query) &&
-				!strings.Contains(strings.ToLower(t.WorkCode), query)
+				!strings.Contains(strings.ToLower(t.Project), query)
 		})
 	}
 	sections := m.app.sections
@@ -333,7 +334,7 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.selected, m.offset = 0, 0
 				m.scroll()
 			}
-			m.suggestion = 0
+			m.suggestion, m.suggestionActive = 0, false
 		}
 	case tea.KeyPressMsg:
 		if event.String() == "ctrl+c" {

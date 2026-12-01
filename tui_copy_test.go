@@ -19,7 +19,7 @@ func TestYankCopiesTaskDetailsAcrossDays(t *testing.T) {
 	minutes := 12.5
 	s := &state{Schema: 1, Tasks: []*task{
 		{ID: "source", Day: from, SectionID: "day", Title: "Study with a plan", State: "done",
-			Category: "learning", WorkCode: "PJ 42", Minutes: &minutes, RoutineID: "routine",
+			Category: "learning", Project: "PJ 42", Minutes: &minutes, RoutineID: "routine",
 			ScheduledStart: "0930", Sessions: []session{{Start: end.Add(-time.Minute), End: &end}},
 			Notes: []note{{Text: "Private log", At: end}}},
 		{ID: "second", Day: from, SectionID: "day", Title: "No estimate", State: "pending"},
@@ -61,7 +61,7 @@ func TestYankCopiesTaskDetailsAcrossDays(t *testing.T) {
 		}
 		ids[row.ID] = true
 		if i%2 == 0 {
-			if row.Title != "Study with a plan" || row.Category != "learning" || row.WorkCode != "PJ 42" ||
+			if row.Title != "Study with a plan" || row.Category != "learning" || row.Project != "PJ 42" ||
 				row.Minutes == nil || *row.Minutes != minutes {
 				t.Fatalf("copy lost original task details: %+v", row)
 			}

@@ -22,6 +22,7 @@ type application struct {
 }
 
 func (a application) execute(ctx context.Context, day, cmd string, args []string, now time.Time) (*state, error) {
+	cmd = normalizeProjectCommand(cmd)
 	if cmd == "status" || cmd == "ls" {
 		if len(args) != 0 {
 			return nil, errors.New("unexpected arguments")

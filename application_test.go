@@ -68,7 +68,7 @@ func TestCanceledUpdateDiscardsMutations(t *testing.T) {
 func TestSuggestions(t *testing.T) {
 	estimate := 29.5
 	m := terminal{day: "2026-11-20", input: "add 15 re", data: &state{Tasks: []*task{
-		{Title: "Read"}, {Title: "read", Minutes: &estimate, Category: "family", WorkCode: "Family Time"}, {Title: "Review"}, {Title: "Removed", Deleted: true}, {Title: "Reserved", Day: "2027-01-01"},
+		{Title: "Read"}, {Title: "read", Minutes: &estimate, Category: "family", Project: "Family Time"}, {Title: "Review"}, {Title: "Removed", Deleted: true}, {Title: "Reserved", Day: "2027-01-01"},
 	}}}
 	history := m.data
 	matches := m.addSuggestions()
@@ -83,7 +83,7 @@ func TestSuggestions(t *testing.T) {
 	repo := repository{filepath.Join(t.TempDir(), "tasks.json")}
 	m.app = application{store: repo}
 	m.mode = "command"
-	if view := m.render(100); !strings.Contains(view, "Category family | Code Family Time") {
+	if view := m.render(100); !strings.Contains(view, "Category family | Project Family Time") {
 		t.Fatal("missing suggestion metadata preview")
 	}
 	m.edit(tea.KeyPressMsg{Code: tea.KeyEnter})
@@ -93,7 +93,7 @@ func TestSuggestions(t *testing.T) {
 	}
 	task := saved.Tasks[0]
 	if task.Title != "read" || task.Minutes == nil || *task.Minutes != 15 ||
-		task.Category != "family" || task.WorkCode != "Family Time" {
+		task.Category != "family" || task.Project != "Family Time" {
 		t.Fatal(task)
 	}
 	m.data = history
@@ -162,7 +162,7 @@ func TestStartDoneTaskCreatesNewRun(t *testing.T) {
 	minutes := 30.0
 	original := &task{
 		ID: "original", Day: day, Title: "Read", State: "done", Minutes: &minutes,
-		WorkCode: "PJ-042", Category: "work", SectionID: "morning", RoutineID: "routine-1",
+		Project: "PJ-042", Category: "work", SectionID: "morning", RoutineID: "routine-1",
 		Sessions: []session{{Start: started, End: &ended}}, Notes: []note{{Text: "finished a chapter"}},
 	}
 	s := &state{Tasks: []*task{original}}
@@ -174,7 +174,7 @@ func TestStartDoneTaskCreatesNewRun(t *testing.T) {
 	}
 	restarted := s.running()
 	if restarted == nil || restarted.ID == original.ID || restarted.Title != original.Title ||
-		restarted.Day != day || restarted.WorkCode != original.WorkCode || restarted.Category != original.Category ||
+		restarted.Day != day || restarted.Project != original.Project || restarted.Category != original.Category ||
 		restarted.SectionID != original.SectionID ||
 		restarted.RoutineID != original.RoutineID || restarted.Minutes == nil || *restarted.Minutes != minutes {
 		t.Fatalf("incorrect task copy: %+v", restarted)
@@ -247,7 +247,7 @@ func TestRoutineSectionDefaultsAndDailyAssignments(t *testing.T) {
 	}
 }
 
-func TestRoutineWorkCodeIsInheritedByNewTasks(t *testing.T) {
+func TestRoutineProjectIsInheritedByNewTasks(t *testing.T) {
 	repo := repository{filepath.Join(t.TempDir(), "tasks.json")}
 	app := application{store: repo}
 	now := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
@@ -261,28 +261,58 @@ func TestRoutineWorkCodeIsInheritedByNewTasks(t *testing.T) {
 		return s
 	}
 	id := execute(first, "add", "Read").Tasks[0].ID
-	execute(first, "code", id, "PJ-042")
+	execute(first, "project", id, "PJ-042")
 	execute(first, "start", id)
 	execute(first, "done")
 	routineID := execute(first, "routine", id, "daily").Order[0]
 	next := execute(second, "ls").rows(second)[0]
-	if next.WorkCode != "PJ-042" {
-		t.Fatalf("generated task has work code %q", next.WorkCode)
+	if next.Project != "PJ-042" {
+		t.Fatalf("generated task has project %q", next.Project)
 	}
 	execute(second, "rename", next.ID, "Read tomorrow")
-	if _, err := app.execute(t.Context(), first, "routine-code", []string{routineID, "invalid\ncode"}, now); err == nil {
-		t.Fatal("accepted a control character in a routine work code")
+	if _, err := app.execute(t.Context(), first, "routine-project", []string{routineID, "invalid\ncode"}, now); err == nil {
+		t.Fatal("accepted a control character in a routine project")
 	}
-	execute(first, "routine-code", routineID, "PJ 043")
-	if got := execute(third, "ls").rows(third)[0].WorkCode; got != "PJ 043" {
-		t.Fatalf("generated task did not inherit updated work code: %q", got)
+	execute(first, "routine-project", routineID, "PJ 043")
+	if got := execute(third, "ls").rows(third)[0].Project; got != "PJ 043" {
+		t.Fatalf("generated task did not inherit updated project: %q", got)
 	}
-	if got := execute(second, "ls").rows(second)[0].WorkCode; got != "PJ-042" {
-		t.Fatalf("updating routine code changed a saved task: %q", got)
+	if got := execute(second, "ls").rows(second)[0].Project; got != "PJ-042" {
+		t.Fatalf("updating routine project changed a saved task: %q", got)
 	}
-	execute(first, "routine-code", routineID, "-")
-	if got := execute(fourth, "ls").rows(fourth)[0].WorkCode; got != "" {
-		t.Fatalf("generated task did not inherit cleared work code: %q", got)
+	execute(first, "routine-project", routineID, "-")
+	if got := execute(fourth, "ls").rows(fourth)[0].Project; got != "" {
+		t.Fatalf("generated task did not inherit cleared project: %q", got)
+	}
+}
+
+func TestProjectCommandsAcceptLegacyAliases(t *testing.T) {
+	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
+	app := application{store: repo}
+	now := time.Date(2026, time.December, 1, 12, 0, 0, 0, time.UTC)
+	day := now.Format(dateLayout)
+	execute := func(cmd string, args ...string) *state {
+		t.Helper()
+		s, err := app.execute(t.Context(), day, cmd, args, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	first := execute("add", "First").Tasks[0].ID
+	second := execute("add", "Second").Tasks[1].ID
+	if got := execute("code", first, "Legacy project").Tasks[0].Project; got != "Legacy project" {
+		t.Fatalf("code alias set project = %q", got)
+	}
+	s := execute("batch-code", "Batch project", first, second)
+	if s.Tasks[0].Project != "Batch project" || s.Tasks[1].Project != "Batch project" {
+		t.Fatal("batch-code alias did not update both projects")
+	}
+	execute("start", second)
+	execute("done")
+	routineID := execute("routine", second, "daily").Tasks[1].RoutineID
+	if got := execute("routine-code", routineID, "Routine project").Routines[routineID].Project; got != "Routine project" {
+		t.Fatalf("routine-code alias set project = %q", got)
 	}
 }
 
@@ -518,13 +548,13 @@ func TestInterruptRemainingWork(t *testing.T) {
 	now := time.Now()
 	day := now.Format(dateLayout)
 	minutes := 30.0
-	original := &task{ID: "work", Title: "Code", Day: day, State: "running", Minutes: &minutes, WorkCode: "abc", Notes: []note{{Text: "history"}}, Sessions: []session{{Start: now.Add(-12 * time.Minute)}}}
+	original := &task{ID: "work", Title: "Code", Day: day, State: "running", Minutes: &minutes, Project: "abc", Notes: []note{{Text: "history"}}, Sessions: []session{{Start: now.Add(-12 * time.Minute)}}}
 	s := state{Tasks: []*task{{ID: "later", Day: day, State: "pending"}, original}}
 	if err := s.apply(day, "interrupt", nil, now, nil); err != nil {
 		t.Fatal(err)
 	}
 	rest := firstPending(s.rows(day))
-	if original.State != "done" || !original.Sessions[0].End.Equal(now) || rest.WorkCode != "abc" || rest.Title != "Code" || *rest.Minutes != 18 || len(rest.Sessions)+len(rest.Notes) != 0 {
+	if original.State != "done" || !original.Sessions[0].End.Equal(now) || rest.Project != "abc" || rest.Title != "Code" || *rest.Minutes != 18 || len(rest.Sessions)+len(rest.Notes) != 0 {
 		t.Fatal("incorrect remaining work")
 	}
 	running := s.running()
@@ -544,7 +574,7 @@ func TestStartSwitchesTasksAtCurrentTime(t *testing.T) {
 			estimate := 30.0
 			previousEnd := now.Add(-30 * time.Minute)
 			current := &task{
-				ID: "work", Day: day, State: "running", Title: "Code", Minutes: &estimate, WorkCode: "abc",
+				ID: "work", Day: day, State: "running", Title: "Code", Minutes: &estimate, Project: "abc",
 				Notes: []note{{Text: "history"}}, Sessions: []session{
 					{Start: previousEnd.Add(-5 * time.Minute), End: &previousEnd},
 					{Start: now.Add(-12 * time.Minute)},
@@ -568,7 +598,7 @@ func TestStartSwitchesTasksAtCurrentTime(t *testing.T) {
 				t.Fatalf("invalid original task after switch: %+v", current)
 			}
 			rest := firstPending(s.rows(day))
-			if rest == nil || rest.ID == current.ID || rest.Title != current.Title || rest.WorkCode != current.WorkCode ||
+			if rest == nil || rest.ID == current.ID || rest.Title != current.Title || rest.Project != current.Project ||
 				rest.Minutes == nil || *rest.Minutes != 13 || len(rest.Sessions)+len(rest.Notes) != 0 {
 				t.Fatalf("invalid remainder after switch: %+v", rest)
 			}

@@ -98,7 +98,7 @@ func scheduledStartPrefix(at string) string {
 	return ""
 }
 
-func row(t *task, day string, now time.Time, width int, name, codeLabel, forecastColumn string) string {
+func row(t *task, day string, now time.Time, width int, name, projectLabel, forecastColumn string) string {
 	label := map[string]string{"pending": "Pending", "running": "Running", "done": "Done"}[t.State]
 	start, end := "-", "-"
 	if len(t.Sessions) > 0 {
@@ -115,18 +115,18 @@ func row(t *task, day string, now time.Time, width int, name, codeLabel, forecas
 	if scheduled != "" {
 		width -= len(scheduled)
 		if width < 6 {
-			codeLabel, ellipsis = "", "…"
+			projectLabel, ellipsis = "", "…"
 		}
 	}
-	if codeLabel == "" {
+	if projectLabel == "" {
 		name = runewidth.Truncate(name, width, ellipsis)
 	} else {
-		codeWidth := runewidth.StringWidth(codeLabel)
-		if codeWidth >= width {
-			name = runewidth.Truncate(codeLabel, width, "...")
+		projectWidth := runewidth.StringWidth(projectLabel)
+		if projectWidth >= width {
+			name = runewidth.Truncate(projectLabel, width, "...")
 		} else {
-			available := width - codeWidth - 1
-			name = strings.TrimSpace(runewidth.Truncate(name, available, "...") + " " + codeLabel)
+			available := width - projectWidth - 1
+			name = strings.TrimSpace(runewidth.Truncate(name, available, "...") + " " + projectLabel)
 		}
 	}
 	name = scheduled + runewidth.FillRight(name, width)

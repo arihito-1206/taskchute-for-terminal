@@ -44,7 +44,7 @@ type task struct {
 	Minutes        *float64  `json:"minutes"`
 	Sessions       []session `json:"sessions"`
 	Notes          []note    `json:"notes,omitempty"`
-	WorkCode       string    `json:"work_code,omitempty"`
+	Project        string    `json:"project,omitempty"`
 	Category       string    `json:"category,omitempty"`
 	SectionID      string    `json:"section_id,omitempty"`
 	ScheduledStart string    `json:"scheduled_start,omitempty"`
@@ -65,7 +65,7 @@ func (t *task) hasCompletedLog() bool {
 type routine struct {
 	ID             string   `json:"id"`
 	Title          string   `json:"title"`
-	WorkCode       string   `json:"work_code,omitempty"`
+	Project        string   `json:"project,omitempty"`
 	Category       string   `json:"category,omitempty"`
 	SectionID      string   `json:"section_id,omitempty"`
 	ScheduledStart string   `json:"scheduled_start,omitempty"`
@@ -97,18 +97,31 @@ type state struct {
 	Deletions []deletion         `json:"deletions,omitempty"`
 }
 
-func parseWorkCode(cmd string, args []string) (string, error) {
+func normalizeProjectCommand(cmd string) string {
+	switch cmd {
+	case "code":
+		return "project"
+	case "batch-code":
+		return "batch-project"
+	case "routine-code":
+		return "routine-project"
+	default:
+		return cmd
+	}
+}
+
+func parseProject(cmd string, args []string) (string, error) {
 	if len(args) != 1 || strings.TrimSpace(args[0]) == "" {
-		return "", fmt.Errorf("use %s ID CODE or %s ID -", cmd, cmd)
+		return "", fmt.Errorf("use %s ID PROJECT or %s ID -", cmd, cmd)
 	}
 	if strings.ContainsFunc(args[0], unicode.IsControl) {
-		return "", errors.New("work code cannot contain control characters")
+		return "", errors.New("project cannot contain control characters")
 	}
-	code := strings.TrimSpace(args[0])
-	if code == "-" {
+	project := strings.TrimSpace(args[0])
+	if project == "-" {
 		return "", nil
 	}
-	return code, nil
+	return project, nil
 }
 
 func identifier() string {
@@ -145,7 +158,7 @@ func (s *state) fill(day string) {
 		}
 		s.Tasks = append(s.Tasks, &task{
 			ID: occurrenceID(id, day), Day: day, RoutineID: id,
-			Title: r.Title, WorkCode: r.WorkCode, Category: r.Category,
+			Title: r.Title, Project: r.Project, Category: r.Category,
 			SectionID: r.SectionID, Minutes: r.Minutes, ScheduledStart: r.ScheduledStart,
 			State: "pending", Sessions: []session{},
 		})
@@ -245,6 +258,7 @@ func findTask(rows []*task, ref string) (*task, error) {
 }
 
 func (s *state) apply(day, cmd string, args []string, now time.Time, sections []section) error {
+	cmd = normalizeProjectCommand(cmd)
 	switch cmd {
 	case "batch-section":
 		if len(args) < 2 {
@@ -280,7 +294,7 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 			t.SectionID = destination
 		}
 		s.Tasks = append(slices.DeleteFunc(s.Tasks, func(t *task) bool { return selected[t] }), moving...)
-	case "batch-code", "batch-category":
+	case "batch-project", "batch-category":
 		if len(args) < 2 {
 			return errInvalidCommand
 		}
@@ -296,7 +310,7 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 			}
 		}
 	case "add", "add-with-fields":
-		var category, code string
+		var category, project string
 		if cmd == "add-with-fields" {
 			if len(args) < 3 {
 				return errInvalidCommand
@@ -304,7 +318,7 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 			category = args[0]
 			if args[1] != "" {
 				var err error
-				code, err = parseWorkCode("code", args[1:2])
+				project, err = parseProject("project", args[1:2])
 				if err != nil {
 					return err
 				}
@@ -320,7 +334,7 @@ func (s *state) apply(day, cmd string, args []string, now time.Time, sections []
 			current, _ := sectionAt(sections, now)
 			sectionID = current.ID
 		}
-		s.Tasks = append(s.Tasks, &task{ID: identifier(), Day: day, SectionID: sectionID, Title: title, State: "pending", Minutes: estimate, Sessions: []session{}, Category: category, WorkCode: code})
+		s.Tasks = append(s.Tasks, &task{ID: identifier(), Day: day, SectionID: sectionID, Title: title, State: "pending", Minutes: estimate, Sessions: []session{}, Category: category, Project: project})
 	case "start", "start-contiguous":
 		if day > now.Format(dateLayout) {
 			return errors.New("cannot start a task scheduled for a future day")
@@ -573,12 +587,12 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 		case "note":
 			t.Notes = append(t.Notes, note{Text: value, At: now})
 		}
-	case "code":
-		code, err := parseWorkCode(cmd, args)
+	case "project":
+		project, err := parseProject(cmd, args)
 		if err != nil {
 			return err
 		}
-		t.WorkCode = code
+		t.Project = project
 	case "estimate":
 		if len(args) != 1 {
 			return errInvalidCommand
@@ -681,7 +695,7 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 				return errors.New("create a routine from a completed task with recorded time")
 			}
 			r = routine{
-				ID: identifier(), Title: t.Title, WorkCode: t.WorkCode, Category: t.Category,
+				ID: identifier(), Title: t.Title, Project: t.Project, Category: t.Category,
 				SectionID: t.SectionID, FirstDay: t.Day, Minutes: t.Minutes, ScheduledStart: t.ScheduledStart,
 			}
 		}

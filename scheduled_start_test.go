@@ -16,7 +16,7 @@ func TestScheduledStartCommandSetsAndClearsOnSelectedTask(t *testing.T) {
 	day := now.AddDate(0, 0, 1).Format(dateLayout)
 	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
 	s := &state{Schema: 1, Tasks: []*task{
-		{ID: "meeting", Day: day, State: "pending", Title: "Design review", WorkCode: "Design"},
+		{ID: "meeting", Day: day, State: "pending", Title: "Design review", Project: "Design"},
 	}}
 	if err := repo.save(s); err != nil {
 		t.Fatal(err)
@@ -41,7 +41,7 @@ func TestScheduledStartCommandSetsAndClearsOnSelectedTask(t *testing.T) {
 			t.Fatalf("%s saved %+v, want scheduled start %q", step.input, got, step.want)
 		}
 		if step.want != "" {
-			line := row(saved.Tasks[0], day, now, 8, "Design review", "🔖", "")
+			line := row(saved.Tasks[0], day, now, 8, "Design review", "◆", "")
 			if !strings.Contains(line, "@"+step.want) {
 				t.Fatalf("scheduled time missing from narrow row: %s", line)
 			}

@@ -14,7 +14,7 @@ import (
 
 const commands = `add [MIN] TITLE | start [ID] | done | interrupt | ls | status
 rename ID TITLE | estimate ID MIN|- | category ID NAME|- | note ID TEXT
-code ID CODE|- | routine-code ID CODE|-
+project ID PROJECT|- | routine-project ID PROJECT|-
 routine-category ID NAME|- | routine-estimate ID MIN|- | routine-at ID HHMM|-
 at ID HHMM|- | set-start ID HHMM | set-end ID [YYYY-MM-DD] HHMM|- [INTERVAL] | reset ID | move ID before|after ID
 routine ID REPEAT [MIN] [from YYYY-MM-DD] | routine-move ID up|down | routine-delete ID
@@ -90,15 +90,15 @@ func run() error {
 	if cmd == "ls" {
 		fmt.Println("ID        STATE    TASK                           EST     START        END          ELAPSED")
 		for _, t := range s.rows(*day) {
-			codeLabel := ""
-			if t.WorkCode != "" {
-				codeLabel = "[" + terminalText(t.WorkCode, false) + "]"
+			projectLabel := ""
+			if t.Project != "" {
+				projectLabel = "[" + terminalText(t.Project, false) + "]"
 			}
 			name := title(t)
 			if t.RoutineID != "" {
 				name = "[R] " + name
 			}
-			fmt.Printf("%.8s  %s\n", terminalText(t.ID, false), row(t, *day, now, 28, name, codeLabel, ""))
+			fmt.Printf("%.8s  %s\n", terminalText(t.ID, false), row(t, *day, now, 28, name, projectLabel, ""))
 		}
 	}
 	return nil

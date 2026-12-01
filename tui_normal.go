@@ -106,7 +106,7 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 	}
 	if digit, err := strconv.Atoi(key); err == nil && len(key) == 1 {
 		m.count = min(len(rows)+1, m.count*10+digit)
-		m.notice = fmt.Sprintf("%d | dd cut · yy copy · c category · C code · b section", m.count)
+		m.notice = fmt.Sprintf("%d | dd cut · yy copy · c category · P project · b section", m.count)
 		return true
 	}
 	if (key == "d" || key == "y") && target != nil {
@@ -117,7 +117,7 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 		}
 		return true
 	}
-	if key == "C" || (key == "c" && m.count > 0) {
+	if key == "P" || key == "C" || (key == "c" && m.count > 0) {
 		count := max(1, m.count)
 		m.count = 0
 		if target == nil {
@@ -125,13 +125,19 @@ func (m *terminal) handleListPrefix(key string, rows []*task, target *task) bool
 			return true
 		}
 		field := "category"
-		if key == "C" {
-			field = "code"
+		if key == "P" || key == "C" {
+			field = "project"
 		}
 		edit := &taskFieldEdit{field: field, day: m.day}
+		if field == "project" {
+			edit.current = target.Project
+		}
 		for _, t := range rows[m.selected:min(m.selected+count, len(rows))] {
 			edit.ids = append(edit.ids, t.ID)
 			edit.titles = append(edit.titles, t.Title)
+			if field == "project" && t.Project != edit.current {
+				edit.current = ""
+			}
 		}
 		m.openCommand("")
 		m.fieldEdit = edit

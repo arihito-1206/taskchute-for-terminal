@@ -7,7 +7,7 @@ import (
 
 func isRoutineCommand(cmd string) bool {
 	switch cmd {
-	case "routine-move", "routine-delete", "routine-at", "routine-estimate", "routine-code", "routine-category", "routine-section", "routine-place":
+	case "routine-move", "routine-delete", "routine-at", "routine-estimate", "routine-project", "routine-category", "routine-section", "routine-place":
 		return true
 	default:
 		return false
@@ -15,6 +15,7 @@ func isRoutineCommand(cmd string) bool {
 }
 
 func (s *state) applyRoutineCommand(cmd string, args []string, sections []section) error {
+	cmd = normalizeProjectCommand(cmd)
 	switch cmd {
 	case "routine-move":
 		if len(args) != 2 || (args[1] != "up" && args[1] != "down") {
@@ -85,7 +86,7 @@ func (s *state) applyRoutineCommand(cmd string, args []string, sections []sectio
 		}
 		r.Category = category
 		s.Routines[args[0]] = r
-	case "routine-code":
+	case "routine-project":
 		if len(args) != 2 {
 			return errInvalidCommand
 		}
@@ -93,11 +94,11 @@ func (s *state) applyRoutineCommand(cmd string, args []string, sections []sectio
 		if !ok {
 			return errors.New("routine not found")
 		}
-		code, err := parseWorkCode(cmd, args[1:])
+		project, err := parseProject(cmd, args[1:])
 		if err != nil {
 			return err
 		}
-		r.WorkCode = code
+		r.Project = project
 		s.Routines[args[0]] = r
 	case "routine-section", "routine-place":
 		if len(args) != 2 && (cmd != "routine-place" || len(args) != 4) {

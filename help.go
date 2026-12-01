@@ -20,7 +20,7 @@ var commandGuides = []commandGuide{
 	{"rename @ TITLE", "rename @ Read a chapter"},
 	{"estimate @ MIN|-", "estimate @ 15  /  - clears"},
 	{"category @ NAME|-", "work / home / hobby / rest / meal / family / - clears"},
-	{"code [@|ID] CODE|-", "Use code @ HubSpot Design for spaces / - clears"},
+	{"project [@|ID] PROJECT|-", "Use project @ HubSpot Design for spaces / - clears"},
 	{"note @ TEXT", "note @ Finished the first draft"},
 	{"at @ HHMM|-", "Set a fixed start / - clears"},
 	{"set-start @ HHMM", "set-start @ 0930"},
@@ -35,7 +35,7 @@ var commandGuides = []commandGuide{
 	{"routine-estimate ID MIN|-", "Set the default estimate for new occurrences / - clears."},
 	{"routine-section ID SECTION|-", "Set the default section for a routine / - clears."},
 	{"routine-category ID NAME|-", "Set the default category for a routine / - clears."},
-	{"routine-code ID CODE|-", "Set the default work code for a routine / - clears."},
+	{"routine-project ID PROJECT|-", "Set the default project for a routine / - clears."},
 	{"delete ID...", "Delete tasks together."},
 	{"paste [after ID|section ID]", "Move the cut tasks to this day."},
 	{"undo-delete", "Restore the latest deletion."},
@@ -50,7 +50,7 @@ func commandUsage(input string) string {
 	}
 	for _, guide := range commandGuides {
 		name, _, _ := strings.Cut(guide.syntax, " ")
-		if name == words[0] {
+		if name == normalizeProjectCommand(words[0]) {
 			return guide.syntax + "    " + guide.hint
 		}
 	}
@@ -64,16 +64,16 @@ var helpLines = func() []string {
 		"", "LIST", "  l           Toggle task list", "  t           Open timeline", "  j / k       Select next / previous", "  J / K       Move a pending task across rows or sections", "  g / G       First / last task",
 		"  f           Jump to the running task or first unstarted task in the current section",
 		"  FORECAST    Estimated start in today's task order (? = unknown work omitted)",
-		"  /           Filter tasks by title or work code", "              Enter applies, Esc cancels or clears", "  dd / 3dd    Cut one / three tasks", "  yy / 3yy    Copy one / three tasks without execution history", "  p           Paste copied or cut tasks after selection", "  U           Undo latest deletion",
+		"  /           Filter tasks by title or project", "              Enter applies, Esc cancels or clears", "  dd / 3dd    Cut one / three tasks", "  yy / 3yy    Copy one / three tasks without execution history", "  p           Paste copied or cut tasks after selection", "  U           Undo latest deletion",
 		"  L           Toggle current section (Esc to close)", "  b           Choose a section for the task or routine",
 		"  v then J/K  Reorder routines or move them across sections",
-		"  v then c    Set the default work code for a routine",
+		"  v then P    Set the default project for a routine",
 		"  v then e    Edit the routine estimate",
 		"  v then T    Edit the routine fixed start",
 		"  v then dd   Delete the selected routine",
 		"  R           Create from a completed log or edit a repeat rule",
 		"              weekly:1:tue, daily/2, monthly:2:tue",
-		"", "EDIT", "  r           Rename", "  e           Edit estimate", "  S / F       Edit start / end time (F picks an interval)", "  [count]c    Set category", "  [count]C    Set work code in task list", "  u           Reset to Pending (press twice if time is recorded)",
+		"", "EDIT", "  r           Rename", "  e           Edit estimate", "  S / F       Edit start / end time (F picks an interval)", "  [count]c    Set category", "  [count]P    Set project in task list", "  u           Reset to Pending (press twice if time is recorded)",
 		"", "NAVIGATION", "  R / v       Set routine / view routines", "  Alt+h/l     Previous / next day", "  Alt+t       Return to today", "  : or i      Enter a command", "  q           Quit",
 		"", "COMMANDS   @ = selected task",
 		"  Home/End    Jump to start/end of input",

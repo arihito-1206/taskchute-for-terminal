@@ -13,12 +13,14 @@ import (
 
 type repository struct{ path string }
 
+const currentSchema = 2
+
 func decodeState(raw []byte) (*state, error) {
 	s := &state{Routines: map[string]routine{}}
 	if err := json.Unmarshal(raw, s); err != nil {
 		return nil, err
 	}
-	if s.Schema != 1 || s.Tasks == nil {
+	if (s.Schema != 1 && s.Schema != currentSchema) || s.Tasks == nil {
 		return nil, errors.New("unsupported data format")
 	}
 	for i, t := range s.Tasks {
@@ -54,7 +56,41 @@ func decodeState(raw []byte) (*state, error) {
 	if s.Routines == nil {
 		s.Routines = map[string]routine{}
 	}
+	if s.Schema == 1 {
+		if err := migrateLegacyProjects(raw, s); err != nil {
+			return nil, err
+		}
+		s.Schema = currentSchema
+	}
 	return s, nil
+}
+
+func migrateLegacyProjects(raw []byte, s *state) error {
+	type fields struct {
+		Project  json.RawMessage `json:"project"`
+		WorkCode string          `json:"work_code"`
+	}
+	var legacy struct {
+		Tasks    []fields          `json:"tasks"`
+		Routines map[string]fields `json:"routines"`
+	}
+	if err := json.Unmarshal(raw, &legacy); err != nil {
+		return err
+	}
+	// An explicit project (including an empty value) overrides work_code.
+	for i, entry := range legacy.Tasks {
+		if entry.Project == nil {
+			s.Tasks[i].Project = entry.WorkCode
+		}
+	}
+	for id, entry := range legacy.Routines {
+		if entry.Project == nil {
+			r := s.Routines[id]
+			r.Project = entry.WorkCode
+			s.Routines[id] = r
+		}
+	}
+	return nil
 }
 
 func (r repository) load(ctx context.Context) (*state, error) {
@@ -63,7 +99,7 @@ func (r repository) load(ctx context.Context) (*state, error) {
 	}
 	raw, err := os.ReadFile(r.path)
 	if errors.Is(err, os.ErrNotExist) {
-		return &state{Schema: 1, Tasks: []*task{}, Routines: map[string]routine{}}, nil
+		return &state{Schema: currentSchema, Tasks: []*task{}, Routines: map[string]routine{}}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -96,7 +132,9 @@ func (r repository) save(s *state) error {
 	}
 	enc := json.NewEncoder(tmp)
 	enc.SetIndent("", "  ")
-	err = enc.Encode(s)
+	snapshot := *s
+	snapshot.Schema = currentSchema
+	err = enc.Encode(snapshot)
 	if err == nil {
 		err = tmp.Sync()
 	}
