@@ -25,9 +25,11 @@ func TestRoutineRecurrence(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.pattern+"/"+tt.first, func(t *testing.T) {
 			r := routine{FirstDay: tt.first}
-			if err := r.setRepeat(tt.pattern); err != nil {
+			rule, err := parseRepeat(tt.pattern)
+			if err != nil {
 				t.Fatal(err)
 			}
+			r.setRepeat(rule)
 			if label := r.repeatLabel(); label != tt.pattern {
 				t.Fatalf("repeat label = %q, want %q", label, tt.pattern)
 			}
@@ -50,11 +52,70 @@ func TestRoutineRecurrencePersistsLegacyDays(t *testing.T) {
 	if !r.occursOn(routineDate(t, "2026-11-23")) || r.occursOn(routineDate(t, "2026-11-24")) {
 		t.Fatal("legacy days with no anchor must continue to repeat every week")
 	}
-	if err := r.setRepeat("daily/2"); err != nil || r.Repeat != "daily/2" || len(r.Days) != 0 {
-		t.Fatalf("extended rule left legacy weekdays: %+v, %v", r, err)
+	daily, err := parseRepeat("daily/2")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := r.setRepeat("weekday"); err != nil || r.Repeat != "" || len(r.Days) != 5 {
-		t.Fatalf("alias failed to restore legacy weekdays: %+v, %v", r, err)
+	r.setRepeat(daily)
+	if r.Repeat != "daily/2" || len(r.Days) != 0 {
+		t.Fatalf("extended rule left legacy weekdays: %+v", r)
+	}
+	weekday, err := parseRepeat("weekday")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.setRepeat(weekday)
+	if r.Repeat != "" || len(r.Days) != 5 {
+		t.Fatalf("alias failed to restore legacy weekdays: %+v", r)
+	}
+}
+
+func TestRepeatDescriptions(t *testing.T) {
+	for _, tc := range []struct{ pattern, want string }{
+		{"daily", "Every day"},
+		{"daily/2", "Every 2 days"},
+		{"weekday", "Weekdays"},
+		{"holiday", "Weekends"},
+		{"weekly:1:tue", "Every Tuesday"},
+		{"mon,wed/2", "Every 2 weeks on Monday and Wednesday"},
+		{"mon,wed,fri", "Every Monday, Wednesday, and Friday"},
+		{"weekday/3", "Every 3 weeks on weekdays"},
+		{"monthly:1", "1st of each month"},
+		{"monthly:11", "11th of each month"},
+		{"monthly:31/2", "Every 2 months on the 31st"},
+		{"monthly:2:tue", "2nd Tuesday of each month"},
+		{"monthly:3:fri/2", "Every 2 months on the 3rd Friday"},
+	} {
+		t.Run(tc.pattern, func(t *testing.T) {
+			rule, err := parseRepeat(tc.pattern)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := rule.description(); got != tc.want {
+				t.Fatalf("description = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRoutineSettingsPreserveOrOverrideExistingDefaults(t *testing.T) {
+	minutes := 15.0
+	r := routine{FirstDay: "2026-11-30", Minutes: &minutes}
+	settings, err := parseRoutineSettings([]string{"daily/2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.applyTo(&r, "2026-12-01")
+	if r.FirstDay != "2026-11-30" || r.Minutes != &minutes || r.Repeat != "daily/2" {
+		t.Fatalf("omitted settings did not preserve defaults: %+v", r)
+	}
+	settings, err = parseRoutineSettings([]string{"weekday", "-", "from", "2026-12-15"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings.applyTo(&r, "2026-12-01")
+	if r.FirstDay != "2026-12-15" || r.Minutes != nil || r.repeatLabel() != "weekday" {
+		t.Fatalf("explicit settings did not override defaults: %+v", r)
 	}
 }
 

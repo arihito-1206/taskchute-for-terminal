@@ -75,7 +75,11 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 		}
 		return m.projectSuggestions(command+" "+target+" ", query, current)
 	}
-	if words := strings.Fields(m.input); len(words) >= 3 && words[0] == "rename" {
+	words := strings.Fields(m.input)
+	if len(words) >= 2 && words[0] == "routine" {
+		return m.routineRepeatSuggestions(words)
+	}
+	if len(words) >= 3 && words[0] == "rename" {
 		prefix := "rename " + words[1] + " "
 		query := strings.Join(words[2:], " ")
 		var matches []inputSuggestion

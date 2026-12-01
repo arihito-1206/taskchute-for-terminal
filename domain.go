@@ -677,17 +677,9 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 		}
 		s.Tasks = slices.Insert(s.Tasks, j, t)
 	case "routine":
-		firstDay := ""
-		if len(args) >= 3 && args[len(args)-2] == "from" {
-			firstDay = args[len(args)-1]
-			date, err := time.Parse(dateLayout, firstDay)
-			if err != nil || date.Format(dateLayout) != firstDay {
-				return errors.New("routine start date must use YYYY-MM-DD")
-			}
-			args = args[:len(args)-2]
-		}
-		if len(args) < 1 || len(args) > 2 {
-			return errInvalidCommand
+		settings, err := parseRoutineSettings(args)
+		if err != nil {
+			return err
 		}
 		r, exists := s.Routines[t.RoutineID]
 		if !exists {
@@ -699,23 +691,7 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 				SectionID: t.SectionID, FirstDay: t.Day, Minutes: t.Minutes, ScheduledStart: t.ScheduledStart,
 			}
 		}
-		if err := r.setRepeat(args[0]); err != nil {
-			return err
-		}
-		if firstDay != "" {
-			r.FirstDay = firstDay
-		} else if r.Repeat != "" {
-			if _, err := time.Parse(dateLayout, r.FirstDay); err != nil {
-				r.FirstDay = t.Day
-			}
-		}
-		if len(args) == 2 {
-			estimate, err := minutes(args[1])
-			if err != nil {
-				return err
-			}
-			r.Minutes = estimate
-		}
+		settings.applyTo(&r, t.Day)
 		if !exists {
 			s.Order = append(s.Order, r.ID)
 		}

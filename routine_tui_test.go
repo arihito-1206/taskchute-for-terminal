@@ -142,10 +142,34 @@ func TestRoutineRepeatCanBeSetFromTaskList(t *testing.T) {
 	if view := m.render(100); !strings.Contains(view, "@ Read") || !strings.Contains(view, "Actual 00:20:00") {
 		t.Fatalf("command view omitted the selected task or actual time:\n%s", view)
 	}
+	if view := m.render(100); !strings.Contains(view, "Every day · daily") ||
+		!strings.Contains(view, "2nd Tuesday of each month · monthly:2:tue") {
+		t.Fatalf("command view omitted frequency choices:\n%s", view)
+	}
+	m = sectionPress(m, tea.KeyTab)
+	if m.input != "routine @ daily " {
+		t.Fatalf("Tab did not insert the daily frequency: %q", m.input)
+	}
+	m = sectionPress(m, tea.KeyEsc, 'R')
+	m = typeText(m, "monthly:")
+	if view := m.render(100); !strings.Contains(view, "1st of each month · monthly:1") ||
+		!strings.Contains(view, "2nd Tuesday of each month · monthly:2:tue") || strings.Contains(view, "Every day · daily") {
+		t.Fatalf("frequency choices did not match the typed prefix:\n%s", view)
+	}
+	m = sectionPress(m, tea.KeyEsc, 'R')
+	m = typeText(m, "daily/")
+	if view := m.render(100); !strings.Contains(view, "Every 2 days · daily/2") {
+		t.Fatalf("missing example for the daily interval:\n%s", view)
+	}
+	m = sectionPress(m, tea.KeyEsc, 'R')
 	m = typeText(m, "weekly:1:tue 30 from 2026-12-15")
+	if view := m.render(100); !strings.Contains(view, "Preview: Every Tuesday · From 2026-12-15 · Estimate 30m") {
+		t.Fatalf("command view omitted the draft preview:\n%s", view)
+	}
 	m = sectionPress(m, tea.KeyEnter, 'R')
-	if view := m.render(100); !strings.Contains(view, "Routine starts 2026-12-15") {
-		t.Fatalf("command view omitted the saved start date:\n%s", view)
+	if view := m.render(100); !strings.Contains(view, "Routine starts 2026-12-15") ||
+		!strings.Contains(view, "Every Tuesday · tue · Current") {
+		t.Fatalf("command view omitted the saved frequency or start date:\n%s", view)
 	}
 	m = sectionPress(m, tea.KeyEsc, 'v')
 	view := m.render(100)

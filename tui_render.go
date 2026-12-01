@@ -238,6 +238,7 @@ func (m terminal) render(width int) string {
 // completion suggestions.
 func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list taskList, width int) {
 	categoryInput := false
+	var routineWords []string
 	if edit := m.endEdit; edit.task != nil {
 		line("  End time (HHMM or YYYY-MM-DD HHMM) | " + m.intervalLabel(edit.task, edit.index))
 	} else if edit := m.fieldEdit; edit != nil {
@@ -253,6 +254,9 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 	} else {
 		line("  " + commandUsage(m.input))
 		words := strings.Fields(m.input)
+		if len(words) >= 2 && words[0] == "routine" {
+			routineWords = words
+		}
 		categoryInput = len(words) > 0 && (words[0] == "category" || words[0] == "routine-category")
 		if len(words) >= 2 && (words[0] == "routine-estimate" || words[0] == "routine-at") {
 			if r, ok := m.data.Routines[words[1]]; ok {
@@ -294,9 +298,20 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 		line("  💼 work / 仕事 · 🏠 home / 家事 · 🎨 hobby / 趣味 · 📚 study / 学習")
 		line("  ☕ rest / 休憩 · 🍖 meal / 食事 · 👪 family / 家族 | - clears")
 	}
-	if matches := m.inputSuggestions(); len(matches) > 0 {
+	matches := m.inputSuggestions()
+	if len(routineWords) > 0 {
+		if preview := m.routineInputPreview(routineWords); preview != "" {
+			line("  Preview: " + preview)
+		} else if len(matches) == 0 && len(routineWords) == 3 {
+			line("  Frequency examples: daily/2 · mon,wed · weekly:1:tue · monthly:2:tue")
+		}
+		line("  Optional: estimate in minutes, then from YYYY-MM-DD")
+	}
+	if len(matches) > 0 {
 		projectInput := m.isProjectInput()
 		switch {
+		case len(routineWords) > 0:
+			line("  Up/Down select | Tab inserts frequency | Enter saves")
 		case projectInput:
 			line("  Up/Down select | Enter saves | Tab completes")
 		default:

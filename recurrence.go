@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -17,6 +18,55 @@ type repeatRule struct {
 	monthDay     int
 	monthOrdinal int
 	monthWeekday string
+}
+
+type routineSettings struct {
+	repeat      repeatRule
+	firstDay    string
+	estimate    *float64
+	setEstimate bool
+}
+
+func parseRoutineSettings(args []string) (routineSettings, error) {
+	var settings routineSettings
+	if len(args) >= 3 && args[len(args)-2] == "from" {
+		settings.firstDay = args[len(args)-1]
+		date, err := time.Parse(dateLayout, settings.firstDay)
+		if err != nil || date.Format(dateLayout) != settings.firstDay {
+			return routineSettings{}, errors.New("routine start date must use YYYY-MM-DD")
+		}
+		args = args[:len(args)-2]
+	}
+	if len(args) < 1 || len(args) > 2 {
+		return routineSettings{}, errInvalidCommand
+	}
+	var err error
+	settings.repeat, err = parseRepeat(args[0])
+	if err != nil {
+		return routineSettings{}, err
+	}
+	if len(args) == 2 {
+		settings.setEstimate = true
+		settings.estimate, err = minutes(args[1])
+		if err != nil {
+			return routineSettings{}, err
+		}
+	}
+	return settings, nil
+}
+
+func (settings routineSettings) applyTo(r *routine, taskDay string) {
+	r.setRepeat(settings.repeat)
+	if settings.firstDay != "" {
+		r.FirstDay = settings.firstDay
+	} else if r.Repeat != "" {
+		if _, err := time.Parse(dateLayout, r.FirstDay); err != nil {
+			r.FirstDay = taskDay
+		}
+	}
+	if settings.setEstimate {
+		r.Minutes = settings.estimate
+	}
 }
 
 func parseRepeat(value string) (repeatRule, error) {
@@ -121,18 +171,89 @@ func (r repeatRule) label() string {
 	return label
 }
 
-func (r *routine) setRepeat(value string) error {
-	rule, err := parseRepeat(value)
-	if err != nil {
-		return err
+func (r repeatRule) description() string {
+	switch {
+	case r.daily:
+		if r.interval == 1 {
+			return "Every day"
+		}
+		return fmt.Sprintf("Every %d days", r.interval)
+	case r.monthDay != 0:
+		day := ordinal(r.monthDay)
+		if r.interval == 1 {
+			return day + " of each month"
+		}
+		return fmt.Sprintf("Every %d months on the %s", r.interval, day)
+	case r.monthOrdinal != 0:
+		weekday := ordinal(r.monthOrdinal) + " " + repeatWeekdayName(r.monthWeekday)
+		if r.interval == 1 {
+			return weekday + " of each month"
+		}
+		return fmt.Sprintf("Every %d months on the %s", r.interval, weekday)
 	}
+
+	var days string
+	switch daysLabel(r.days, r.interval == 1) {
+	case "daily":
+		return "Every day"
+	case "weekday":
+		if r.interval == 1 {
+			return "Weekdays"
+		}
+		days = "weekdays"
+	case "holiday":
+		if r.interval == 1 {
+			return "Weekends"
+		}
+		days = "weekends"
+	default:
+		names := make([]string, 0, len(r.days))
+		for _, day := range r.days {
+			names = append(names, repeatWeekdayName(day))
+		}
+		switch len(names) {
+		case 0:
+			return ""
+		case 1:
+			days = names[0]
+		case 2:
+			days = strings.Join(names, " and ")
+		default:
+			days = strings.Join(names[:len(names)-1], ", ") + ", and " + names[len(names)-1]
+		}
+	}
+	if r.interval == 1 {
+		return "Every " + days
+	}
+	return fmt.Sprintf("Every %d weeks on %s", r.interval, days)
+}
+
+func repeatWeekdayName(day string) string {
+	return time.Weekday((slices.Index(repeatWeek, day) + 1) % 7).String()
+}
+
+func ordinal(n int) string {
+	suffix := "th"
+	if n%100 < 11 || n%100 > 13 {
+		switch n % 10 {
+		case 1:
+			suffix = "st"
+		case 2:
+			suffix = "nd"
+		case 3:
+			suffix = "rd"
+		}
+	}
+	return strconv.Itoa(n) + suffix
+}
+
+func (r *routine) setRepeat(rule repeatRule) {
 	r.Days, r.Repeat = nil, ""
 	if len(rule.days) != 0 && rule.interval == 1 {
 		r.Days = slices.Clone(rule.days)
 	} else {
 		r.Repeat = rule.label()
 	}
-	return nil
 }
 
 func (r routine) repeatLabel() string {

@@ -3,6 +3,8 @@ package main
 import (
 	"fmt"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/mattn/go-runewidth"
 )
@@ -181,4 +183,86 @@ func (m terminal) drawRoutines(line, headerLine func(string), width int) {
 		repeats := runewidth.FillRight(runewidth.Truncate(repeat, repeatWidth, "…"), repeatWidth)
 		line(fmt.Sprintf("%s%s  %s %6s", arrow, name, repeats, estimateColumn(r.Minutes)))
 	}, nil)
+}
+
+func (m terminal) routineCommandTarget(ref string) *task {
+	if ref == "@" {
+		return m.target()
+	}
+	target, _ := findTask(m.data.rows(m.day), ref)
+	return target
+}
+
+func (m terminal) routineRepeatSuggestions(words []string) []inputSuggestion {
+	if len(words) > 3 || (len(words) == 3 && strings.TrimRightFunc(m.input, unicode.IsSpace) != m.input) {
+		return nil
+	}
+	target := m.routineCommandTarget(words[1])
+	if target == nil {
+		return nil
+	}
+
+	query := ""
+	if len(words) == 3 {
+		query = strings.ToLower(words[2])
+	}
+	var choices []inputSuggestion
+	seen := make(map[string]bool)
+	add := func(value, suffix string) {
+		if !strings.HasPrefix(strings.ToLower(value), query) {
+			return
+		}
+		rule, err := parseRepeat(value)
+		if err != nil {
+			return
+		}
+		canonical := rule.label()
+		if seen[canonical] {
+			return
+		}
+		seen[canonical] = true
+		choices = append(choices, inputSuggestion{
+			label: rule.description() + " · " + value + suffix,
+			input: "routine " + words[1] + " " + value + " ",
+		})
+	}
+	if existing, ok := m.data.Routines[target.RoutineID]; ok {
+		add(existing.repeatLabel(), " · Current")
+	}
+	for _, value := range []string{"daily", "weekday", "holiday", "weekly:1:tue", "monthly:1", "monthly:2:tue"} {
+		add(value, "")
+	}
+	if query != "" {
+		for _, value := range []string{"daily/2", "mon,wed", "weekly:2:tue"} {
+			add(value, "")
+		}
+	}
+	return choices
+}
+
+func (m terminal) routineInputPreview(words []string) string {
+	settings, err := parseRoutineSettings(words[2:])
+	if err != nil {
+		return ""
+	}
+	target := m.routineCommandTarget(words[1])
+	if target == nil {
+		return ""
+	}
+	r, exists := m.data.Routines[target.RoutineID]
+	if !exists {
+		r.FirstDay, r.Minutes = target.Day, target.Minutes
+	}
+	settings.applyTo(&r, target.Day)
+
+	parts := []string{settings.repeat.description()}
+	if r.FirstDay != "" {
+		parts = append(parts, "From "+r.FirstDay)
+	}
+	if r.Minutes != nil {
+		parts = append(parts, "Estimate "+estimateLabel(r.Minutes))
+	} else if settings.setEstimate {
+		parts = append(parts, "No estimate")
+	}
+	return strings.Join(parts, " · ")
 }
