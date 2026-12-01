@@ -63,6 +63,9 @@ func (m *terminal) routineKey(key string) {
 	case "esc", "v", "q":
 		m.mode, m.notice = "", ""
 		return
+	case ":":
+		m.openCommand("")
+		return
 	case "j", "down":
 		m.routineIndex++
 	case "k", "up":

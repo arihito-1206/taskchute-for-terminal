@@ -149,6 +149,9 @@ func (m terminal) sectionCapacityForView(fullDayList func() taskList, filtered b
 }
 
 func (m terminal) render(width int) string {
+	if m.mode == modeEstimateReview {
+		return m.renderEstimateReview(width)
+	}
 	if m.mode == modeTimeline {
 		return m.timelineView(width)
 	}

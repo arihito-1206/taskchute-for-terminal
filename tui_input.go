@@ -96,6 +96,14 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 		parts := strings.Fields(input)
 		rawCommand, args := parts[0], parts[1:]
 		cmd := normalizeProjectCommand(rawCommand)
+		if cmd == "routine-estimate-all" {
+			if m.commandReturn != modeRoutines || len(args) != 0 {
+				m.notice = "Use :routine-estimate-all without arguments from the routine list."
+				return
+			}
+			m.openEstimateReview()
+			return
+		}
 		if cmd == "start" && len(args) == 0 && (len(m.app.sections) > 0 || m.filter != "") {
 			next := firstPending(m.visibleRows())
 			if next != nil {
@@ -116,8 +124,17 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			args = []string{args[0], strings.TrimSpace(strings.TrimPrefix(body, args[0]))}
 		}
 		for i, arg := range args {
-			if arg == "@" && cmd != "add" && cmd != "routine-project" &&
+			if arg == "@" && cmd != "add" && (cmd != "routine-project" || i == 0 && m.commandReturn == modeRoutines) &&
 				((cmd != "project" && cmd != "rename") || i == 0) && !(cmd == "batch-project" && i == 0) {
+				if m.commandReturn == modeRoutines {
+					id := m.routineTarget(m.routineList())
+					if !isRoutineCommand(cmd) || i != 0 || id == "" {
+						m.notice = "@ requires a selected routine and a routine command."
+						return
+					}
+					args[i] = id
+					continue
+				}
 				target := m.target()
 				if target == nil {
 					m.notice = "No task selected."

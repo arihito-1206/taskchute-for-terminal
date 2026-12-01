@@ -16,13 +16,14 @@ type clockMsg time.Time
 type uiMode string
 
 const (
-	modeCommand       uiMode = "command"
-	modeSearch        uiMode = "search"
-	modeRoutines      uiMode = "routines"
-	modeSectionPicker uiMode = "section-picker"
-	modeHelp          uiMode = "help"
-	modeTimeline      uiMode = "timeline"
-	modeNote          uiMode = "note"
+	modeCommand        uiMode = "command"
+	modeSearch         uiMode = "search"
+	modeRoutines       uiMode = "routines"
+	modeEstimateReview uiMode = "estimate-review"
+	modeSectionPicker  uiMode = "section-picker"
+	modeHelp           uiMode = "help"
+	modeTimeline       uiMode = "timeline"
+	modeNote           uiMode = "note"
 )
 
 type taskList = sectionList[*task]
@@ -43,6 +44,8 @@ type terminal struct {
 	suggestionActive                                     bool
 	addSource                                            *task
 	estimateHint                                         *estimateSuggestion
+	estimateReview                                       []routineEstimateChange
+	estimateReviewOffset                                 int
 	inputCursor                                          int
 	routineOffset                                        int
 	app                                                  application
@@ -350,6 +353,8 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.edit(event)
 		} else if m.mode == modeSearch {
 			m.editSearch(event)
+		} else if m.mode == modeEstimateReview {
+			m.estimateReviewKey(event.String())
 		} else if m.mode == modeRoutines {
 			m.routineKey(event.String())
 		} else if m.mode == modeSectionPicker {

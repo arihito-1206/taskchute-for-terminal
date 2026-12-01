@@ -78,3 +78,36 @@ func TestEstimateHistoryCompletionUpdatesSelectedScope(t *testing.T) {
 		t.Fatalf("future occurrence did not inherit the edited estimate: %+v", task)
 	}
 }
+
+func TestRoutineEstimateAllConfirmation(t *testing.T) {
+	now := time.Now()
+	day := now.Format(dateLayout)
+	old := 30.0
+	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
+	s := &state{Schema: 1, Order: []string{"r", "empty"}, Routines: map[string]routine{
+		"r": {ID: "r", Title: "Read", Minutes: &old}, "empty": {ID: "empty", Minutes: &old},
+	}, Tasks: []*task{
+		{ID: "past", Day: day, RoutineID: "r", State: "done", Sessions: []session{{Start: now.Add(-12 * time.Minute), End: &now}}},
+		{ID: "pending", Day: day, RoutineID: "r", State: "pending", Minutes: &old},
+	}}
+	if err := repo.save(s); err != nil {
+		t.Fatal(err)
+	}
+	m := terminal{mode: modeRoutines, app: application{store: repo}, data: s, day: day, now: now}
+	open := func(m terminal) terminal {
+		m = sectionPress(m, ':')
+		return sectionPress(m, append([]rune("routine-estimate-all"), tea.KeyEnter)...)
+	}
+	m = open(m)
+	if m.mode != modeEstimateReview || len(m.estimateReview) != 1 || m.estimateReview[0].after != 12 {
+		t.Fatal("incorrect preview", m.notice)
+	}
+	m = sectionPress(m, tea.KeyEnter, 'n')
+	if m.mode != modeRoutines || *m.data.Routines["r"].Minutes != old {
+		t.Fatal("cancel must return to the routine list without saving")
+	}
+	m = sectionPress(open(m), 'y')
+	if m.mode != modeRoutines || *m.data.Routines["r"].Minutes != 12 || *m.data.Routines["empty"].Minutes != old || *m.data.Tasks[1].Minutes != old {
+		t.Fatal("confirmation must update only the eligible routine default", m.notice)
+	}
+}
