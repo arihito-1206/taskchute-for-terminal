@@ -367,13 +367,8 @@ func (m *terminal) normalKey(key string) bool {
 			m.notice = "Select a task with recorded execution intervals."
 			break
 		}
-		m.endEdit = endTimeEdit{task: target, index: len(target.Sessions) - 1}
-		m.notice = ""
-		if len(target.Sessions) > 1 {
-			m.mode = modeIntervalPicker
-		} else {
-			m.openCommand("")
-		}
+		m.endEdit = target
+		m.openCommand("")
 	case ":", "i", "a", "r", "e", "S", "R", "c":
 		prefix := map[string]string{"a": "add ", "r": "rename @ ", "e": "estimate @ ", "S": "set-start @ ", "R": "routine @ ", "c": "category @ "}[key]
 		if strings.Contains(prefix, "@") && target == nil {

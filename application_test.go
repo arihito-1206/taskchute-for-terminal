@@ -458,7 +458,7 @@ func TestRoutinePlaceUpdatesDefaultAndOrderTogether(t *testing.T) {
 	}
 }
 
-func TestEditEarlierExecutionInterval(t *testing.T) {
+func TestEditEndOfLegacyTask(t *testing.T) {
 	now := time.Now()
 	day := now.AddDate(0, 0, -1).Format(dateLayout)
 	start, err := parseTime(day, "1130", now)
@@ -477,14 +477,10 @@ func TestEditEarlierExecutionInterval(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := terminal{app: application{store: repo}, data: s, now: now, day: day, pinned: true, list: true}
-	m = sectionPress(m, 'F', 'k', tea.KeyEnter, '1', '3', '0', '0', tea.KeyEnter)
-	if m.mode != "command" || !strings.Contains(m.notice, "next interval") {
-		t.Fatalf("overlap was not rejected: %s", m.notice)
-	}
-	m = sectionPress(m, tea.KeyEsc, 'F', 'k', tea.KeyEnter, '1', '1', '5', '5', tea.KeyEnter)
+	m = sectionPress(m, 'F', '1', '3', '0', '5', tea.KeyEnter)
 	got := m.data.Tasks[0].Sessions
-	if m.mode != "" || !got[0].End.Equal(start.Add(25*time.Minute)) || !got[1].End.Equal(secondEnd) {
-		t.Fatalf("edit did not update just the first interval: %+v, %s", got, m.notice)
+	if m.mode != "" || !got[0].End.Equal(firstEnd) || !got[1].End.Equal(start.Add(95*time.Minute)) {
+		t.Fatalf("edit did not update just the last interval: %+v, %s", got, m.notice)
 	}
 }
 
@@ -679,7 +675,7 @@ func TestCutPasteAcrossDays(t *testing.T) {
 func TestSetEndOnPreviousDay(t *testing.T) {
 	now := time.Date(2026, 11, 29, 8, 0, 0, 0, time.UTC)
 	start := time.Date(2026, 11, 28, 20, 0, 0, 0, time.UTC)
-	for _, args := range [][]string{{"2026-11-28 2030", "1"}, {"2026-11-28", "2030"}} {
+	for _, args := range [][]string{{"2026-11-28 2030"}, {"2026-11-28", "2030"}} {
 		task := &task{ID: "night", Day: "2026-11-28", State: "running", Sessions: []session{{Start: start}}}
 		s := state{}
 		if err := s.setEnd(task, []string{"2026-11-28 1930"}, now); err == nil || task.State != "running" || task.Sessions[0].End != nil {

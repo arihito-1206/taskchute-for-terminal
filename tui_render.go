@@ -158,9 +158,6 @@ func (m terminal) render(width int) string {
 	if m.mode == modeSectionPicker {
 		return m.sectionPickerView(width)
 	}
-	if m.mode == modeIntervalPicker {
-		return m.intervalPickerView(width)
-	}
 	if m.splash && width >= 42 && m.height >= 15 {
 		return startupMark
 	}
@@ -239,8 +236,8 @@ func (m terminal) render(width int) string {
 func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list taskList, width int) {
 	categoryInput := false
 	var routineWords []string
-	if edit := m.endEdit; edit.task != nil {
-		line("  End time (HHMM or YYYY-MM-DD HHMM) | " + m.intervalLabel(edit.task, edit.index))
+	if m.endEdit != nil {
+		line("  " + commandUsage("set-end"))
 	} else if edit := m.fieldEdit; edit != nil {
 		categoryInput = edit.field == "category"
 		line(fmt.Sprintf("  Set %s on %d task(s) | - clears | Esc cancels", edit.field, len(edit.ids)))

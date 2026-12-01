@@ -39,7 +39,7 @@ func (m *terminal) openEstimate(prefix, title, routineID string) {
 }
 
 func (m terminal) inputSuggestions() []inputSuggestion {
-	if m.mode == modeSearch || m.endEdit.task != nil {
+	if m.mode == modeSearch || m.endEdit != nil {
 		return nil
 	}
 	if m.fieldEdit != nil {
@@ -92,7 +92,7 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 }
 
 func (m terminal) isProjectInput() bool {
-	if m.mode != modeCommand || m.endEdit.task != nil {
+	if m.mode != modeCommand || m.endEdit != nil {
 		return false
 	}
 	if m.fieldEdit != nil {

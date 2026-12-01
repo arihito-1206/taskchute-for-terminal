@@ -1,7 +1,6 @@
 package main
 
 import (
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -50,7 +49,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 		m.fieldEdit = nil
 		m.addSource = nil
 		m.estimateHint = nil
-		m.endEdit = endTimeEdit{}
+		m.endEdit = nil
 		m.mode, m.notice = m.commandReturn, ""
 		m.input, m.inputCursor, m.commandReturn = "", 0, ""
 	case "ctrl+u":
@@ -87,9 +86,9 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			}
 			return
 		}
-		if edit := m.endEdit; edit.task != nil {
-			if m.executeDay(edit.task.Day, "set-end", edit.task.ID, input, strconv.Itoa(edit.index+1)) {
-				m.endEdit = endTimeEdit{}
+		if edit := m.endEdit; edit != nil {
+			if m.executeDay(edit.Day, "set-end", edit.ID, input) {
+				m.endEdit = nil
 				m.input, m.inputCursor, m.commandReturn, m.mode = "", 0, "", ""
 			}
 			return

@@ -16,14 +16,13 @@ type clockMsg time.Time
 type uiMode string
 
 const (
-	modeCommand        uiMode = "command"
-	modeSearch         uiMode = "search"
-	modeRoutines       uiMode = "routines"
-	modeSectionPicker  uiMode = "section-picker"
-	modeIntervalPicker uiMode = "interval-picker"
-	modeHelp           uiMode = "help"
-	modeTimeline       uiMode = "timeline"
-	modeNote           uiMode = "note"
+	modeCommand       uiMode = "command"
+	modeSearch        uiMode = "search"
+	modeRoutines      uiMode = "routines"
+	modeSectionPicker uiMode = "section-picker"
+	modeHelp          uiMode = "help"
+	modeTimeline      uiMode = "timeline"
+	modeNote          uiMode = "note"
 )
 
 type taskList = sectionList[*task]
@@ -36,7 +35,7 @@ type taskFieldEdit struct {
 type terminal struct {
 	dayEndTarget                                         string
 	startupSync                                          tea.Cmd
-	endEdit                                              endTimeEdit
+	endEdit                                              *task
 	fieldEdit                                            *taskFieldEdit
 	timelineOffset                                       int
 	helpOffset                                           int
@@ -355,8 +354,6 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.routineKey(event.String())
 		} else if m.mode == modeSectionPicker {
 			m.sectionPickerKey(event.String())
-		} else if m.mode == modeIntervalPicker {
-			m.intervalPickerKey(event.String())
 		} else {
 			if m.normalKey(event.String()) {
 				return m, tea.Quit

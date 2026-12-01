@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -72,26 +71,16 @@ func (s *state) setStart(t *task, args []string, now time.Time) error {
 }
 
 func (s *state) setEnd(t *task, args []string, now time.Time) error {
-	if len(args) >= 2 && len(args[0]) == len(dateLayout) {
-		args = append([]string{args[0] + " " + args[1]}, args[2:]...)
-	}
-	if len(args) < 1 || len(args) > 2 {
+	if len(args) < 1 || len(args) > 2 || (len(args) == 2 && len(args[0]) != len(dateLayout)) {
 		return errInvalidCommand
 	}
 	index := len(t.Sessions) - 1
-	if len(args) == 2 {
-		number, err := strconv.Atoi(args[1])
-		if err != nil || number < 1 || number > len(t.Sessions) {
-			return errors.New("execution interval not found")
-		}
-		index = number - 1
-	}
 	if index < 0 {
 		return errors.New("task has no recorded execution intervals")
 	}
 	selected := &t.Sessions[index]
 	if args[0] == "-" {
-		if index != len(t.Sessions)-1 || t.State != "done" || selected.End == nil {
+		if t.State != "done" || selected.End == nil {
 			return errors.New("only the last interval of a completed task can be resumed")
 		}
 		if t.Day > now.Format(dateLayout) {
@@ -108,17 +97,14 @@ func (s *state) setEnd(t *task, args []string, now time.Time) error {
 	if selected.End != nil {
 		date = *selected.End
 	}
-	end, err := parseDatedTime(date.In(now.Location()).Format(dateLayout), args[0], now)
+	end, err := parseDatedTime(date.In(now.Location()).Format(dateLayout), strings.Join(args, " "), now)
 	if err != nil {
 		return err
 	}
 	if end.Before(selected.Start) || end.After(now) {
 		return errors.New("end must be between this interval's start and now")
 	}
-	if index+1 < len(t.Sessions) && end.After(t.Sessions[index+1].Start) {
-		return errors.New("end cannot be after the next interval's start")
-	}
-	if selected.End == nil && t.State == "running" && index == len(t.Sessions)-1 {
+	if selected.End == nil && t.State == "running" {
 		t.State = "done"
 	}
 	selected.End = &end
