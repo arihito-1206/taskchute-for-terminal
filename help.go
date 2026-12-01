@@ -7,6 +7,139 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+const cliHelp = `TaskChute for Terminal
+
+USAGE
+  go run . [OPTIONS] [COMMAND [ARGUMENTS]]
+  Run without a command, or use shell, to open the interactive terminal UI.
+
+OPTIONS (before the command)
+  --day YYYY-MM-DD   Select a task date (default: today).
+  --data PATH        Use a specific tasks.json file.
+  --json             Return structured output for task and routine commands.
+
+FIND TASK AND ROUTINE IDS
+  ls shows task ID prefixes. You can use a prefix if it matches only one task.
+  --json ls includes full task IDs, each task's routine_id, and routine IDs.
+  Commands that edit a routine take its full routine ID, found in routines[].id.
+  Example: go run . --day 2026-12-15 --json ls
+
+VIEW AND RUN TASKS
+  shell
+    Open the interactive terminal UI.
+    Example: go run . shell
+  ls
+    List the selected day's tasks, including estimates and recorded times.
+    Example: go run . --day 2026-12-15 ls
+  status
+    Show the running task, the next task, and the day's expected finish.
+    Example: go run . status
+  add [MIN] TITLE
+    Add a task, optionally with an estimate in minutes.
+    Example: go run . add 30 "Review the proposal"
+  start [TASK_ID]
+    Start the first pending task or the specified task. Switches if one is running.
+    Example: go run . start 1a2b3c4d
+  done
+    Finish the running task.
+    Example: go run . done
+  interrupt
+    Queue the remaining work and start an untitled task.
+    Example: go run . interrupt
+
+EDIT TASKS AND TIMES
+  rename TASK_ID TITLE
+    Change a task's title.
+    Example: go run . rename 1a2b3c4d "Review the revised proposal"
+  estimate TASK_ID MIN|-
+    Set an estimate in minutes. Use - to clear it.
+    Example: go run . estimate 1a2b3c4d 45
+  category TASK_ID NAME|-
+    Set a category. Use - to clear it.
+    Example: go run . category 1a2b3c4d work
+  project TASK_ID PROJECT|-
+    Set a project. Quote names with spaces. Use - to clear it.
+    Example: go run . project 1a2b3c4d "Product Design"
+  note TASK_ID TEXT
+    Append a note to the task.
+    Example: go run . note 1a2b3c4d "Confirm the scope at the next review"
+  at TASK_ID HHMM|-
+    Set a fixed start time for the plan. Use - to clear it.
+    Example: go run . at 1a2b3c4d 0930
+  set-start TASK_ID HHMM
+    Edit the recorded start, or start an unstarted task at that time.
+    Example: go run . set-start 1a2b3c4d 0940
+  set-end TASK_ID [YYYY-MM-DD] HHMM|- [INTERVAL]
+    Set a recorded end. Intervals start at 1 and default to the last.
+    Use - to reopen the last interval of a completed task.
+    Example: go run . --day 2026-12-15 set-end 1a2b3c4d 2026-12-16 0010
+  reset TASK_ID
+    Clear all recorded times and return the task to Pending.
+    Example: go run . reset 1a2b3c4d
+
+ORGANIZE THE LIST
+  section TASK_ID SECTION|-
+    Assign a task to a section by its configured ID. Use - to clear it.
+    Example: go run . section 1a2b3c4d morning
+  move TASK_ID before|after OTHER_TASK_ID
+    Reorder one pending task relative to another.
+    Example: go run . move 1a2b3c4d after 5e6f7a8b
+  cut TASK_ID...
+    Cut tasks. Unstarted tasks can be pasted on another date.
+    Example: go run . cut 1a2b3c4d 5e6f7a8b
+  paste [after TASK_ID | section SECTION]
+    Paste cut tasks at the end, after a pending task, or in a section.
+    Example: go run . --day 2026-12-15 paste section morning
+  delete TASK_ID...
+    Delete one or more tasks from the list.
+    Example: go run . delete 1a2b3c4d
+  undo-delete
+    Restore the latest deletion or cut on the selected date.
+    Example: go run . --day 2026-12-15 undo-delete
+
+MANAGE ROUTINES
+  routine TASK_ID REPEAT [MIN] [from YYYY-MM-DD]
+    Create a routine from a completed task with a time log, or edit its routine.
+    Example: go run . routine 1a2b3c4d weekday 15 from 2026-12-15
+    Repeat examples: daily, daily/2, weekday, holiday, mon,wed,
+                     weekly:1:tue, monthly:1, monthly:2:tue
+    Add /N to a daily, weekday, weekday-list, or monthly rule to repeat every N.
+  routine-at ROUTINE_ID HHMM|-
+    Set the fixed start time for future occurrences. Use - to clear it.
+    Example: go run . routine-at ROUTINE_ID 0930
+  routine-estimate ROUTINE_ID MIN|-
+    Set the default estimate for future occurrences. Use - to clear it.
+    Example: go run . routine-estimate ROUTINE_ID 15
+  routine-category ROUTINE_ID NAME|-
+    Set the default category for future occurrences. Use - to clear it.
+    Example: go run . routine-category ROUTINE_ID work
+  routine-project ROUTINE_ID PROJECT|-
+    Set the default project for future occurrences. Use - to clear it.
+    Example: go run . routine-project ROUTINE_ID "Product Design"
+  routine-section ROUTINE_ID SECTION|-
+    Set the default section for future occurrences. Use - to clear it.
+    Example: go run . routine-section ROUTINE_ID morning
+  routine-move ROUTINE_ID up|down
+    Move a routine up or down in the routine order.
+    Example: go run . routine-move ROUTINE_ID up
+  routine-delete ROUTINE_ID
+    Stop generating tasks from a routine and keep the saved tasks.
+    Example: go run . routine-delete ROUTINE_ID
+
+IMPORT AND BACK UP
+  import-python PATH
+    Import TaskChute JSON into a new data file.
+    Example: go run . --data ./imported-tasks.json import-python ./old-tasks.json
+  backup
+    Commit and push tasks.json in its dedicated Git checkout.
+    Example: go run . backup
+  restore-backup
+    Pull a newer backup into a checkout with an unchanged tasks.json.
+    Example: go run . restore-backup
+
+ALIASES
+  code and routine-code still work as aliases for project and routine-project.`
+
 type commandGuide struct{ syntax, hint string }
 
 var commandGuides = []commandGuide{

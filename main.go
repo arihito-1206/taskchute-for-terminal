@@ -12,24 +12,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-const commands = `add [MIN] TITLE | start [ID] | done | interrupt | ls | status
-rename ID TITLE | estimate ID MIN|- | category ID NAME|- | note ID TEXT
-project ID PROJECT|- | routine-project ID PROJECT|-
-routine-category ID NAME|- | routine-estimate ID MIN|- | routine-at ID HHMM|-
-at ID HHMM|- | set-start ID HHMM | set-end ID [YYYY-MM-DD] HHMM|- [INTERVAL] | reset ID | move ID before|after ID
-routine ID REPEAT [MIN] [from YYYY-MM-DD] | routine-move ID up|down | routine-delete ID
-REPEAT: daily[/N] | weekday[/N] | holiday[/N] | mon,wed[/N] | weekly:N:WEEKDAY | monthly:DAY[/N] | monthly:WEEK:WEEKDAY[/N]
-section ID SECTION|- | routine-section ID SECTION|-
-cut ID... | paste [after ID|section ID] | delete ID... | undo-delete | import-python PATH
-backup | restore-backup`
-
 func run() error {
 	data := flag.String("data", "", "path to local JSON data (overrides TASKCHUTE_DATA and config.json)")
 	day := flag.String("day", "", "date (YYYY-MM-DD; default today)")
 	machine := flag.Bool("json", false, "machine-readable output")
 	flag.Parse()
 	if flag.Arg(0) == "help" {
-		fmt.Println(commands)
+		fmt.Println(cliHelp)
 		return nil
 	}
 	config, err := loadSettings(*data)
