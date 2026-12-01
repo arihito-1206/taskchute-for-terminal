@@ -154,13 +154,15 @@ go run . --data "$HOME/taskchute-data/tasks.json" import-python "$HOME/Library/A
 `import-python` は現行 Go 版と Python 版の保存形式を読み込めます。クローン先の実際のパスを指定してください。
 
 ```sh
-# 作業を終えた端末で TUI を閉じてから実行
+# 作業を終えた端末で実行
 go run . --data "$HOME/taskchute-data/tasks.json" backup
 
 # 次に使う端末で実行してから TUI を起動
 go run . --data "$HOME/taskchute-data/tasks.json" restore-backup
 go run . --data "$HOME/taskchute-data/tasks.json"
 ```
+
+TUI の起動中は `:backup` で同じバックアップを実行できます。結果は画面に表示されます。
 
 `backup` は `tasks.json` をコミットして `origin` に push します。`restore-backup` はローカルの変更がない場合に履歴を取り込みます。使う端末は一度に1台です。両端末で編集した際は自動統合せず、バックアップを止めます。
 

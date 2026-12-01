@@ -1,11 +1,14 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 const validBackupData = `{"schema":1,"tasks":[]}`
@@ -67,6 +70,45 @@ func TestBackupPushesUntrackedDataWithoutFollowingTags(t *testing.T) {
 	}
 	if tags := git(remote, "tag", "--list"); tags != "" {
 		t.Fatalf("backup pushed local tags: %s", tags)
+	}
+}
+
+func TestShellBackupPushesActiveData(t *testing.T) {
+	repo, git, remote := newBackupCheckout(t)
+	writeBackupFixture(t, repo.path, validBackupData)
+	m := terminal{data: &state{}, backup: backupInShell(context.Background(), repo)}
+	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
+
+	m.openCommand("backup extra")
+	model, cmd := m.Update(enter)
+	m = model.(terminal)
+	if cmd != nil || m.notice != "backup takes no arguments" {
+		t.Fatalf("expected usage error, got %q", m.notice)
+	}
+	m.input = "backup"
+	m.startupSync = func() tea.Msg { return startupSyncResult{err: errBackupCurrent} }
+	model, cmd = m.Update(enter)
+	if cmd != nil || model.(terminal).backingUp {
+		t.Fatal("backup started during startup sync")
+	}
+	model, _ = model.Update(m.startupSync())
+	model, cmd = model.Update(enter)
+	m = model.(terminal)
+	if cmd == nil || !m.backingUp || m.mode != "" {
+		t.Fatal("backup did not start from command mode")
+	}
+	m.openCommand("backup")
+	duplicate, queued := m.Update(enter)
+	if queued != nil || duplicate.(terminal).notice != "Backup already in progress." {
+		t.Fatal("duplicate backup was not rejected")
+	}
+	model, _ = model.Update(cmd())
+	m = model.(terminal)
+	if m.backingUp || m.notice != "Backup pushed." {
+		t.Fatalf("backup did not report success: %q", m.notice)
+	}
+	if got := git(remote, "show", "main:tasks.json"); got != validBackupData {
+		t.Fatalf("remote tasks.json was not updated: %s", got)
 	}
 }
 

@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func (m *terminal) edit(key tea.KeyPressMsg) {
+func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 	name := key.String()
 	projectInput := m.isProjectInput()
 	var matches []inputSuggestion
@@ -31,13 +31,13 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 				m.suggestion = (m.suggestion + step + len(matches)) % len(matches)
 			}
 			m.suggestionActive = projectInput
-			return
+			return nil
 		case "tab":
 			choice := matches[m.suggestion%len(matches)]
 			m.input, m.addSource = choice.input, choice.source
 			m.inputCursor = len(m.input)
 			m.suggestion, m.suggestionActive = 0, false
-			return
+			return nil
 		case "enter":
 			m.input = matches[m.suggestion%len(matches)].input
 			m.inputCursor = len(m.input)
@@ -76,7 +76,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 	case "enter":
 		input := strings.TrimSpace(m.input)
 		if input == "" {
-			return
+			return nil
 		}
 		if edit := m.fieldEdit; edit != nil {
 			args := append([]string{input}, edit.ids...)
@@ -84,25 +84,45 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 				m.fieldEdit = nil
 				m.input, m.inputCursor, m.mode = "", 0, ""
 			}
-			return
+			return nil
 		}
 		if edit := m.endEdit; edit != nil {
 			if m.executeDay(edit.Day, "set-end", edit.ID, input) {
 				m.endEdit = nil
 				m.input, m.inputCursor, m.commandReturn, m.mode = "", 0, "", ""
 			}
-			return
+			return nil
 		}
 		parts := strings.Fields(input)
 		rawCommand, args := parts[0], parts[1:]
 		cmd := normalizeProjectCommand(rawCommand)
+		if cmd == "backup" {
+			if len(args) != 0 {
+				m.notice = "backup takes no arguments"
+				return nil
+			}
+			if m.startupSync != nil {
+				m.notice = "Wait for startup sync to finish."
+				return nil
+			}
+			if m.backingUp {
+				m.notice = "Backup already in progress."
+				return nil
+			}
+			m.mode = m.commandReturn
+			m.input, m.inputCursor, m.commandReturn = "", 0, ""
+			m.addSource, m.estimateHint = nil, nil
+			m.backingUp = true
+			m.notice = "Backing up…"
+			return m.backup
+		}
 		if cmd == "routine-estimate-all" {
 			if m.commandReturn != modeRoutines || len(args) != 0 {
 				m.notice = "Use :routine-estimate-all without arguments from the routine list."
-				return
+				return nil
 			}
 			m.openEstimateReview()
-			return
+			return nil
 		}
 		if cmd == "start" && len(args) == 0 && (len(m.app.sections) > 0 || m.filter != "") {
 			next := firstPending(m.visibleRows())
@@ -113,7 +133,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 				if m.filter != "" {
 					m.notice = "No pending task matches the filter."
 				}
-				return
+				return nil
 			}
 		}
 		switch {
@@ -130,7 +150,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 					id := m.routineTarget(m.routineList())
 					if !isRoutineCommand(cmd) || i != 0 || id == "" {
 						m.notice = "@ requires a selected routine and a routine command."
-						return
+						return nil
 					}
 					args[i] = id
 					continue
@@ -138,7 +158,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 				target := m.target()
 				if target == nil {
 					m.notice = "No task selected."
-					return
+					return nil
 				}
 				args[i] = target.ID
 			}
@@ -167,7 +187,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 				args = append([]string{source.Category, source.Project}, args...)
 			}
 			if !m.execute(executeCmd, args...) {
-				return
+				return nil
 			}
 			m.mode = m.commandReturn
 			if cmd == "add" && m.planning {
@@ -188,6 +208,7 @@ func (m *terminal) edit(key tea.KeyPressMsg) {
 			m.insertCommandText(key.Text)
 		}
 	}
+	return nil
 }
 
 func (m *terminal) openCommand(input string) {

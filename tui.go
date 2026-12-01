@@ -35,7 +35,8 @@ type taskFieldEdit struct {
 
 type terminal struct {
 	dayEndTarget                                         string
-	startupSync                                          tea.Cmd
+	startupSync, backup                                  tea.Cmd
+	backingUp                                            bool
 	endEdit                                              *task
 	fieldEdit                                            *taskFieldEdit
 	timelineOffset                                       int
@@ -290,7 +291,14 @@ func (m terminal) noteTask() *task {
 
 func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch event := msg.(type) {
+	case backupResult:
+		m.backingUp = false
+		m.notice = "Backup pushed."
+		if event.err != nil {
+			m.notice = "Backup failed: " + event.err.Error()
+		}
 	case startupSyncResult:
+		m.startupSync = nil
 		m.finishStartupSync(event.err)
 	case tea.WindowSizeMsg:
 		m.width, m.height = event.Width, event.Height
@@ -350,7 +358,9 @@ func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m.updateNote(event)
 		}
 		if m.mode == modeCommand {
-			m.edit(event)
+			cmd := m.edit(event)
+			m.scroll()
+			return m, cmd
 		} else if m.mode == modeSearch {
 			m.editSearch(event)
 		} else if m.mode == modeEstimateReview {

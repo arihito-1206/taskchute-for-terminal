@@ -8,6 +8,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	tea "charm.land/bubbletea/v2"
 )
 
 // syncData uses a dedicated checkout. The app keeps writing the working copy
@@ -16,16 +18,24 @@ func (r repository) syncData(restore bool) error {
 	return r.syncBackup(context.Background(), restore, false)
 }
 
+type backupResult struct{ err error }
+
+func backupInShell(ctx context.Context, repo repository) tea.Cmd {
+	return func() tea.Msg {
+		return backupResult{err: repo.syncBackup(ctx, false, true)}
+	}
+}
+
 var errNoBackupCheckout = errors.New("use --data with tasks.json in a dedicated private Git checkout")
 var errBackupCurrent = errors.New("backup already up to date")
 
-func (r repository) syncBackup(ctx context.Context, restore, automatic bool) error {
+func (r repository) syncBackup(ctx context.Context, restore, background bool) error {
 	path, err := filepath.Abs(r.path)
 	if err != nil {
 		return err
 	}
 	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
-	if automatic && errors.Is(err, os.ErrNotExist) {
+	if background && restore && errors.Is(err, os.ErrNotExist) {
 		return errNoBackupCheckout
 	}
 	if err != nil {
@@ -34,7 +44,7 @@ func (r repository) syncBackup(ctx context.Context, restore, automatic bool) err
 	name := filepath.Base(path)
 	git := func(args ...string) (string, error) {
 		cmd := exec.CommandContext(ctx, "git", args...)
-		if automatic {
+		if background {
 			cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
 		}
 		cmd.Dir = dir
@@ -50,14 +60,14 @@ func (r repository) syncBackup(ctx context.Context, restore, automatic bool) err
 	}
 	top, err = filepath.EvalSymlinks(top)
 	if err != nil || top != dir || name != "tasks.json" {
-		if automatic {
+		if background && restore {
 			return errNoBackupCheckout
 		}
 		return errors.New("--data must point to tasks.json at the root of the backup checkout")
 	}
 	upstream, err := git("rev-parse", "--symbolic-full-name", "@{upstream}")
 	if err != nil || !strings.HasPrefix(upstream, "refs/remotes/origin/") {
-		if automatic {
+		if background && restore {
 			return errNoBackupCheckout
 		}
 		return errors.New("check out a branch tracking origin; initialize the private repository first")
@@ -85,7 +95,7 @@ func (r repository) syncBackup(ctx context.Context, restore, automatic bool) err
 			if err != nil {
 				return err
 			}
-			if automatic {
+			if background {
 				if _, err := git("merge-base", "--is-ancestor", target, "HEAD"); err == nil {
 					return errBackupCurrent
 				}
@@ -121,7 +131,7 @@ func (r repository) syncBackup(ctx context.Context, restore, automatic bool) err
 			if err := os.Chmod(r.path, 0600|restored.Mode().Perm()&0100); err != nil {
 				return fmt.Errorf("protect restored data: %w", err)
 			}
-			if !automatic {
+			if !background {
 				fmt.Println("Backup pulled. Open TaskChute with the same --data path.")
 			}
 			return nil
@@ -149,7 +159,9 @@ func (r repository) syncBackup(ctx context.Context, restore, automatic bool) err
 		if _, err = git("push", "--no-follow-tags", "--recurse-submodules=no", "origin", "HEAD:refs/heads/"+branch); err != nil {
 			return err
 		}
-		fmt.Println("Backup pushed to origin/" + branch + ".")
+		if !background {
+			fmt.Println("Backup pushed to origin/" + branch + ".")
+		}
 		return nil
 	})
 }

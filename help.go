@@ -133,6 +133,7 @@ IMPORT AND BACK UP
   backup
     Commit and push tasks.json in its dedicated Git checkout.
     Example: go run . backup
+    In the interactive terminal UI, enter :backup.
   restore-backup
     Pull a newer backup into a checkout with an unchanged tasks.json.
     Example: go run . restore-backup
@@ -174,6 +175,7 @@ var commandGuides = []commandGuide{
 	{"paste [after ID|section ID]", "Move the cut tasks to this day."},
 	{"undo-delete", "Restore the latest deletion."},
 	{"routines", "Open the routine list."},
+	{"backup", "Commit and push the active data file."},
 	{"help", "Open keyboard and command help."},
 }
 
