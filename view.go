@@ -91,6 +91,13 @@ func timeLabel(t time.Time, day string, location *time.Location) string {
 	return t.Format("15:04")
 }
 
+func scheduledStartPrefix(at string) string {
+	if at != "" && validSectionTime(at) {
+		return "@" + at + " "
+	}
+	return ""
+}
+
 func row(t *task, day string, now time.Time, width int, name, codeLabel, forecastColumn string) string {
 	label := map[string]string{"pending": "Pending", "running": "Running", "done": "Done"}[t.State]
 	start, end := "-", "-"
@@ -104,9 +111,8 @@ func row(t *task, day string, now time.Time, width int, name, codeLabel, forecas
 			label = "Paused"
 		}
 	}
-	scheduled, ellipsis := "", "..."
-	if t.ScheduledStart != "" && validSectionTime(t.ScheduledStart) {
-		scheduled = "@" + t.ScheduledStart + " "
+	scheduled, ellipsis := scheduledStartPrefix(t.ScheduledStart), "..."
+	if scheduled != "" {
 		width -= len(scheduled)
 		if width < 6 {
 			codeLabel, ellipsis = "", "…"

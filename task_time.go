@@ -30,6 +30,20 @@ func (s *state) contiguousStart(now time.Time) time.Time {
 	return latest
 }
 
+func parseScheduledStart(value string) (string, error) {
+	if value == "-" {
+		return "", nil
+	}
+	if len(value) != 4 {
+		return "", errors.New("enter four digits (HHMM)")
+	}
+	at := value[:2] + ":" + value[2:]
+	if !validSectionTime(at) {
+		return "", errors.New("enter a valid HHMM time")
+	}
+	return at, nil
+}
+
 func (s *state) setStart(t *task, args []string, now time.Time) error {
 	if len(args) != 1 {
 		return errInvalidCommand

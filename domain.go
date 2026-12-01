@@ -63,15 +63,16 @@ func (t *task) hasCompletedLog() bool {
 }
 
 type routine struct {
-	ID        string   `json:"id"`
-	Title     string   `json:"title"`
-	WorkCode  string   `json:"work_code,omitempty"`
-	Category  string   `json:"category,omitempty"`
-	SectionID string   `json:"section_id,omitempty"`
-	FirstDay  string   `json:"first_day"`
-	Days      []string `json:"days"`
-	Repeat    string   `json:"repeat,omitempty"`
-	Minutes   *float64 `json:"minutes"`
+	ID             string   `json:"id"`
+	Title          string   `json:"title"`
+	WorkCode       string   `json:"work_code,omitempty"`
+	Category       string   `json:"category,omitempty"`
+	SectionID      string   `json:"section_id,omitempty"`
+	ScheduledStart string   `json:"scheduled_start,omitempty"`
+	FirstDay       string   `json:"first_day"`
+	Days           []string `json:"days"`
+	Repeat         string   `json:"repeat,omitempty"`
+	Minutes        *float64 `json:"minutes"`
 }
 
 type deletion struct {
@@ -145,7 +146,7 @@ func (s *state) fill(day string) {
 		s.Tasks = append(s.Tasks, &task{
 			ID: occurrenceID(id, day), Day: day, RoutineID: id,
 			Title: r.Title, WorkCode: r.WorkCode, Category: r.Category,
-			SectionID: r.SectionID, Minutes: r.Minutes,
+			SectionID: r.SectionID, Minutes: r.Minutes, ScheduledStart: r.ScheduledStart,
 			State: "pending", Sessions: []session{},
 		})
 		existing[id] = true
@@ -609,16 +610,9 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 		if len(args) != 1 {
 			return errInvalidCommand
 		}
-		if args[0] == "-" {
-			t.ScheduledStart = ""
-			break
-		}
-		if len(args[0]) != 4 {
-			return errors.New("enter four digits (HHMM)")
-		}
-		at := args[0][:2] + ":" + args[0][2:]
-		if !validSectionTime(at) {
-			return errors.New("enter a valid HHMM time")
+		at, err := parseScheduledStart(args[0])
+		if err != nil {
+			return err
 		}
 		t.ScheduledStart = at
 	case "set-start":
@@ -686,7 +680,10 @@ func (s *state) applyTaskCommand(t *task, rows []*task, cmd string, args []strin
 			if !t.hasCompletedLog() {
 				return errors.New("create a routine from a completed task with recorded time")
 			}
-			r = routine{ID: identifier(), Title: t.Title, WorkCode: t.WorkCode, Category: t.Category, SectionID: t.SectionID, FirstDay: t.Day, Minutes: t.Minutes}
+			r = routine{
+				ID: identifier(), Title: t.Title, WorkCode: t.WorkCode, Category: t.Category,
+				SectionID: t.SectionID, FirstDay: t.Day, Minutes: t.Minutes, ScheduledStart: t.ScheduledStart,
+			}
 		}
 		if err := r.setRepeat(args[0]); err != nil {
 			return err

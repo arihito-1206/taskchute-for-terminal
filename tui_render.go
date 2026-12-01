@@ -254,9 +254,14 @@ func (m terminal) renderCommandMode(b *strings.Builder, line func(string), list 
 		line("  " + commandUsage(m.input))
 		words := strings.Fields(m.input)
 		categoryInput = len(words) > 0 && (words[0] == "category" || words[0] == "routine-category")
-		if len(words) >= 2 && words[0] == "routine-estimate" {
+		if len(words) >= 2 && (words[0] == "routine-estimate" || words[0] == "routine-at") {
 			if r, ok := m.data.Routines[words[1]]; ok {
-				line("  " + categoryTitle(r.Title, r.Category) + " | Est. " + estimateLabel(r.Minutes))
+				name := categoryTitle(r.Title, r.Category)
+				if words[0] == "routine-at" {
+					line("  " + scheduledStartPrefix(r.ScheduledStart) + name)
+				} else {
+					line("  " + name + " | Est. " + estimateLabel(r.Minutes))
+				}
 			}
 		}
 		if len(words) >= 2 && words[1] == "@" && words[0] != "add" && words[0] != "routine-code" {

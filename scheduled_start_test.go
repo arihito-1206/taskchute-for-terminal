@@ -110,3 +110,66 @@ func TestScheduledStartForecastShowsOverrunWithoutChangingForecastOrder(t *testi
 		t.Fatalf("partial forecast should still show the appointment overrun:\n%s", output)
 	}
 }
+
+func TestRoutineScheduledStartDefaultsAndExistingTaskOverrides(t *testing.T) {
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	day := now.Format(dateLayout)
+	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
+	s := &state{Schema: 1, Tasks: []*task{
+		{ID: "source", Day: day, State: "done", Title: "Daily Scrum", ScheduledStart: "09:30",
+			Sessions: []session{{Start: now.Add(-10 * time.Minute), End: &now}}},
+	}}
+	if err := repo.save(s); err != nil {
+		t.Fatal(err)
+	}
+	app := application{store: repo}
+	execute := func(day, cmd string, args ...string) *state {
+		t.Helper()
+		saved, err := app.execute(t.Context(), day, cmd, args, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return saved
+	}
+	s = execute(day, "routine", "source", "daily")
+	id := s.Tasks[0].RoutineID
+	if s.Routines[id].ScheduledStart != "09:30" {
+		t.Fatal("new routine did not inherit its source task's schedule")
+	}
+
+	const tomorrow = "2026-12-02"
+	generated := firstPending(execute(tomorrow, "status").rows(tomorrow))
+	if generated == nil || generated.ScheduledStart != "09:30" {
+		t.Fatalf("routine task did not inherit the schedule: %+v", generated)
+	}
+	execute(tomorrow, "at", generated.ID, "0945")
+	s = execute(tomorrow, "routine", generated.ID, "daily")
+	if s.Routines[id].ScheduledStart != "09:30" {
+		t.Fatal("editing the repeat rule copied the individual task's override")
+	}
+
+	m := terminal{now: now, day: day, height: 40, data: s, app: app}
+	m = sectionPress(m, 'v', 'T')
+	if m.input != "routine-at "+id+" " || !strings.Contains(m.render(100), "@09:30 Daily Scrum") {
+		t.Fatalf("T did not open the routine schedule editor: %q", m.input)
+	}
+	m = typeText(m, "1030")
+	m = sectionPress(m, tea.KeyEnter)
+	if m.mode != modeRoutines || !strings.Contains(m.render(100), "@10:30 Daily Scrum") {
+		t.Fatal("routine schedule was not updated in the list")
+	}
+	if existing := firstPending(execute(tomorrow, "status").rows(tomorrow)); existing == nil || existing.ScheduledStart != "09:45" {
+		t.Fatalf("editing the routine changed the saved task override: %+v", existing)
+	}
+	const later = "2026-12-03"
+	if generated := firstPending(execute(later, "status").rows(later)); generated == nil || generated.ScheduledStart != "10:30" {
+		t.Fatalf("new task did not inherit the updated schedule: %+v", generated)
+	}
+	m = sectionPress(m, 'T', '-', tea.KeyEnter)
+	if m.mode != modeRoutines || m.data.Routines[id].ScheduledStart != "" {
+		t.Fatal("did not clear the routine schedule")
+	}
+	if generated := firstPending(execute(later, "status").rows(later)); generated == nil || generated.ScheduledStart != "" {
+		t.Fatalf("new task still has a schedule after clearing the default: %+v", generated)
+	}
+}

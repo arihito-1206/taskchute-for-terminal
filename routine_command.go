@@ -7,7 +7,7 @@ import (
 
 func isRoutineCommand(cmd string) bool {
 	switch cmd {
-	case "routine-move", "routine-delete", "routine-estimate", "routine-code", "routine-category", "routine-section", "routine-place":
+	case "routine-move", "routine-delete", "routine-at", "routine-estimate", "routine-code", "routine-category", "routine-section", "routine-place":
 		return true
 	default:
 		return false
@@ -43,6 +43,20 @@ func (s *state) applyRoutineCommand(cmd string, args []string, sections []sectio
 		if i := slices.Index(s.Order, id); i >= 0 {
 			s.Order = slices.Delete(s.Order, i, i+1)
 		}
+	case "routine-at":
+		if len(args) != 2 {
+			return errInvalidCommand
+		}
+		r, ok := s.Routines[args[0]]
+		if !ok {
+			return errors.New("routine not found")
+		}
+		at, err := parseScheduledStart(args[1])
+		if err != nil {
+			return err
+		}
+		r.ScheduledStart = at
+		s.Routines[args[0]] = r
 	case "routine-estimate":
 		if len(args) != 2 {
 			return errInvalidCommand
