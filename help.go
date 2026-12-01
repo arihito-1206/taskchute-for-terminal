@@ -66,7 +66,7 @@ EDIT TASKS AND TIMES
   at TASK_ID HHMM|-
     Set a fixed start time for the plan. Use - to clear it.
     Example: go run . at 1a2b3c4d 0930
-  set-start TASK_ID HHMM
+  set-start TASK_ID [YYYY-MM-DD] HHMM
     Edit the recorded start, or start an unstarted task at that time.
     Example: go run . set-start 1a2b3c4d 0940
   set-end TASK_ID [YYYY-MM-DD] HHMM|- [INTERVAL]
@@ -156,7 +156,7 @@ var commandGuides = []commandGuide{
 	{"project [@|ID] PROJECT|-", "Use project @ HubSpot Design for spaces / - clears"},
 	{"note @ TEXT", "note @ Finished the first draft"},
 	{"at @ HHMM|-", "Set a fixed start / - clears"},
-	{"set-start @ HHMM", "set-start @ 0930"},
+	{"set-start @ [YYYY-MM-DD] HHMM", "set-start @ 0930 or set-start @ 2026-12-01 0930"},
 	{"set-end @ [YYYY-MM-DD] HHMM|- [INTERVAL]", "Edit an interval end (1-based, default last) / - resumes the last"},
 	{"reset @", "Clear recorded times and return to Pending."},
 	{"move @ before|after ID", "Reorder a pending task."},

@@ -693,3 +693,21 @@ func TestSetEndOnPreviousDay(t *testing.T) {
 		}
 	}
 }
+
+func TestSetStartWithExplicitDate(t *testing.T) {
+	now := time.Date(2026, 12, 2, 8, 0, 0, 0, time.UTC)
+	end := now.Add(-time.Hour)
+	want := time.Date(2026, 12, 1, 23, 0, 0, 0, time.UTC)
+	for _, args := range [][]string{{"2026-12-01", "2300"}, {"2026-12-01 2300"}} {
+		item := &task{Day: "2026-12-02", State: "done", Sessions: []session{{Start: now.Add(-2 * time.Hour), End: &end}}}
+		s := state{}
+		if err := s.setStart(item, args, now); err != nil || !item.Sessions[0].Start.Equal(want) {
+			t.Fatalf("expected start on the previous date, got %v, %v", item.Sessions[0].Start, err)
+		}
+		for _, clock := range []string{"0730", "0830"} {
+			if err := s.setStart(item, []string{"2026-12-02", clock}, now); err == nil || !item.Sessions[0].Start.Equal(want) {
+				t.Fatalf("invalid start %s must leave the original interval intact", clock)
+			}
+		}
+	}
+}

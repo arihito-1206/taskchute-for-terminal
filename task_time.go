@@ -45,14 +45,14 @@ func parseScheduledStart(value string) (string, error) {
 }
 
 func (s *state) setStart(t *task, args []string, now time.Time) error {
-	if len(args) != 1 {
+	if len(args) < 1 || len(args) > 2 {
 		return errInvalidCommand
 	}
-	start, err := parseTime(t.Day, args[0], now)
+	start, err := parseDatedTime(t.Day, strings.Join(args, " "), now)
 	if err != nil {
 		return err
 	}
-	if start.After(now) {
+	if start.After(now) || t.Day > now.Format(dateLayout) {
 		return errors.New("start cannot be in the future")
 	}
 	if len(t.Sessions) > 0 {
@@ -108,15 +108,7 @@ func (s *state) setEnd(t *task, args []string, now time.Time) error {
 	if selected.End != nil {
 		date = *selected.End
 	}
-	day, clock := date.In(now.Location()).Format(dateLayout), args[0]
-	fields := strings.Fields(clock)
-	if len(fields) == 2 {
-		day, clock = fields[0], fields[1]
-		if _, err := time.Parse(dateLayout, day); err != nil {
-			return errors.New("enter a valid end date (YYYY-MM-DD)")
-		}
-	}
-	end, err := parseTime(day, clock, now)
+	end, err := parseDatedTime(date.In(now.Location()).Format(dateLayout), args[0], now)
 	if err != nil {
 		return err
 	}
@@ -131,4 +123,15 @@ func (s *state) setEnd(t *task, args []string, now time.Time) error {
 	}
 	selected.End = &end
 	return nil
+}
+
+func parseDatedTime(day, clock string, now time.Time) (time.Time, error) {
+	fields := strings.Fields(clock)
+	if len(fields) == 2 {
+		day, clock = fields[0], fields[1]
+		if _, err := time.Parse(dateLayout, day); err != nil {
+			return time.Time{}, errors.New("enter a valid date (YYYY-MM-DD)")
+		}
+	}
+	return parseTime(day, clock, now)
 }
