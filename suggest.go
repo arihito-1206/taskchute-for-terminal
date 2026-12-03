@@ -52,6 +52,9 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 		return []inputSuggestion{hint.choice}
 	}
 	command, body, found := strings.Cut(strings.TrimLeft(m.input, " "), " ")
+	if !found && m.mode == modeCommand {
+		return commandSuggestions(command)
+	}
 	if found && m.isProjectInput() {
 		body = strings.TrimLeft(body, " ")
 		target, query, separated := strings.Cut(body, " ")
@@ -91,6 +94,24 @@ func (m terminal) inputSuggestions() []inputSuggestion {
 	return m.addSuggestions()
 }
 
+func commandSuggestions(prefix string) []inputSuggestion {
+	const limit = 5
+	var matches []inputSuggestion
+	for _, guide := range commandGuides {
+		name, _, _ := strings.Cut(guide.syntax, " ")
+		if !strings.HasPrefix(name, prefix) {
+			continue
+		}
+		choice := inputSuggestion{label: name + " · " + guide.hint, input: name + " "}
+		if name == prefix {
+			matches = append([]inputSuggestion{choice}, matches...)
+		} else if len(matches) < limit {
+			matches = append(matches, choice)
+		}
+	}
+	return matches[:min(len(matches), limit)]
+}
+
 func (m terminal) isProjectInput() bool {
 	if m.mode != modeCommand || m.endEdit != nil {
 		return false
@@ -98,7 +119,10 @@ func (m terminal) isProjectInput() bool {
 	if m.fieldEdit != nil {
 		return m.fieldEdit.field == "project"
 	}
-	command, _, _ := strings.Cut(strings.TrimLeft(m.input, " "), " ")
+	command, _, found := strings.Cut(strings.TrimLeft(m.input, " "), " ")
+	if !found {
+		return false
+	}
 	switch normalizeProjectCommand(command) {
 	case "project", "routine-project":
 		return true

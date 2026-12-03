@@ -707,3 +707,24 @@ func TestSetStartWithExplicitDate(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandNameSuggestions(t *testing.T) {
+	m := terminal{data: &state{Tasks: []*task{{Title: "Review", Project: "Example"}}}}
+	m.openCommand("set-")
+	matches := m.inputSuggestions()
+	if len(matches) != 2 || matches[0].input != "set-start " || matches[1].input != "set-end " {
+		t.Fatalf("unexpected command suggestions: %+v", matches)
+	}
+	m.edit(tea.KeyPressMsg{Code: tea.KeyDown})
+	m.edit(tea.KeyPressMsg{Code: tea.KeyTab})
+	if m.input != "set-end " || m.inputCursor != len(m.input) {
+		t.Fatalf("unexpected completion %q at %d", m.input, m.inputCursor)
+	}
+
+	m.openCommand("pro")
+	m.edit(tea.KeyPressMsg{Code: tea.KeyTab})
+	matches = m.inputSuggestions()
+	if m.input != "project " || len(matches) == 0 || matches[0].input != "project @ Example" {
+		t.Fatalf("expected project argument suggestions after completion, got %q and %+v", m.input, matches)
+	}
+}
