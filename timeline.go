@@ -52,15 +52,130 @@ func (m terminal) timelineEntries() []timelineEntry {
 			}
 		}
 	}
-	slices.SortStableFunc(entries, func(a, b timelineEntry) int { return a.Start.Compare(b.Start) })
+	slices.SortStableFunc(entries, func(a, b timelineEntry) int {
+		if order := a.Start.Compare(b.Start); order != 0 {
+			return order
+		}
+		// Show a point recorded at the start of a span inside that span.
+		switch {
+		case a.elapsed(m.now) == 0 && b.elapsed(m.now) > 0:
+			return 1
+		case b.elapsed(m.now) == 0 && a.elapsed(m.now) > 0:
+			return -1
+		default:
+			return 0
+		}
+	})
 	return entries
 }
 
 func (entry timelineEntry) elapsed(now time.Time) time.Duration {
+	return entry.effectiveEnd(now).Sub(entry.Start)
+}
+
+type timelineGroup struct {
+	entries []timelineEntry
+	end     time.Time
+}
+
+func groupTimelineEntries(entries []timelineEntry, now time.Time) []timelineGroup {
+	var groups []timelineGroup
+	for i := 0; i < len(entries); {
+		end := entries[i].effectiveEnd(now)
+		j := i + 1
+		for j < len(entries) && entries[j].Start.Before(end) {
+			if nextEnd := entries[j].effectiveEnd(now); nextEnd.After(end) {
+				end = nextEnd
+			}
+			j++
+		}
+		groups = append(groups, timelineGroup{entries[i:j], end})
+		i = j
+	}
+	return groups
+}
+
+func (entry timelineEntry) effectiveEnd(now time.Time) time.Time {
 	if entry.End != nil {
 		now = *entry.End
 	}
-	return max(0, now.Sub(entry.Start))
+	if now.Before(entry.Start) {
+		return entry.Start
+	}
+	return now
+}
+
+func (g timelineGroup) nestedEntries(now time.Time) (timelineEntry, []timelineEntry, bool) {
+	// Only entries tied for the earliest start can contain the whole group.
+	outer := -1
+	for i, entry := range g.entries {
+		if !entry.Start.Equal(g.entries[0].Start) {
+			break
+		}
+		if entry.effectiveEnd(now).Equal(g.end) {
+			if outer >= 0 {
+				return timelineEntry{}, nil, false
+			}
+			outer = i
+		}
+	}
+	if outer < 0 {
+		return timelineEntry{}, nil, false
+	}
+	var children []timelineEntry
+	for i, entry := range g.entries {
+		if i == outer {
+			continue
+		}
+		if len(children) > 0 && entry.Start.Before(children[len(children)-1].effectiveEnd(now)) {
+			return timelineEntry{}, nil, false
+		}
+		children = append(children, entry)
+	}
+	return g.entries[outer], children, true
+}
+
+func (m terminal) timelineEntryRange(entry timelineEntry) string {
+	location := m.now.Location()
+	end := "now"
+	if entry.End != nil {
+		end = timeLabel(*entry.End, m.day, location)
+	}
+	return timeLabel(entry.Start, m.day, location) + "–" + end
+}
+
+func (m terminal) timelineEntryHeader(entry timelineEntry) string {
+	return m.timelineEntryRange(entry) + "  " + duration(entry.elapsed(m.now))
+}
+
+func (m terminal) timelineContent(entry timelineEntry, width int) []string {
+	content := []string{title(entry.task)}
+	for _, note := range entry.notes {
+		stamp := "[--:--]"
+		if !note.At.IsZero() {
+			stamp = "[" + timeLabel(note.At, m.day, m.now.Location()) + "]"
+		}
+		text := stamp + " " + terminalText(note.Text, true)
+		content = append(content, strings.Split(ansi.Hardwrap(text, width, true), "\n")...)
+	}
+	return content
+}
+
+type timelineBox int
+
+func (b timelineBox) top(text, left, right string) string {
+	heading := " " + ansi.Truncate(text, int(b)-4, "…") + " "
+	return left + heading + strings.Repeat("─", int(b)-2-ansi.StringWidth(heading)) + right
+}
+
+func (b timelineBox) row(text string) string {
+	inner := int(b) - 4
+	text = ansi.Truncate(text, inner, "…")
+	return "│ " + text + strings.Repeat(" ", inner-ansi.StringWidth(text)) + " │"
+}
+
+func (b timelineBox) bottom() string {
+	return "└" + strings.Repeat("─", int(b)-2) + "┘"
 }
 
 func (m terminal) timelineLines(width int) []string {
@@ -75,35 +190,46 @@ func (m terminal) timelineLines(width int) []string {
 		return []string{ansi.Truncate("Widen terminal", width, "")}
 	}
 	width -= gutter
-	lines := []string{ansi.Truncate(fmt.Sprintf("%d min per row · extra rows for comments", unit/time.Minute), width+gutter, ""), ""}
+	lines := []string{ansi.Truncate(fmt.Sprintf("~%d min per row · extra rows for overlaps and comments", unit/time.Minute), width+gutter, ""), ""}
+	box := timelineBox(width)
 	inner := width - 4
-	border := strings.Repeat("─", width-2)
-	boxRow := func(text string) string {
-		text = ansi.Truncate(text, inner, "…")
-		return "│ " + text + strings.Repeat(" ", inner-ansi.StringWidth(text)) + " │"
-	}
 	location := m.now.Location()
 	indent := strings.Repeat(" ", gutter)
-	bottom := indent + "└" + border + "┘"
-	var lastHour, occupiedUntil time.Time
-	for i, entry := range entries {
-		end := "now"
-		if entry.End != nil {
-			end = timeLabel(*entry.End, m.day, location)
+	bottom := indent + box.bottom()
+	var lastHour time.Time
+	appendBody := func(from, to time.Time, content []string, row func(string) string) {
+		for cursor := from; cursor.Before(to); {
+			cursor = cursor.Add(min(unit, to.Sub(cursor)))
+			prefix := indent
+			tick := lastHour.Add(time.Hour)
+			if !tick.After(cursor) {
+				prefix = tick.In(location).Format("15:04") + " ──"
+				lastHour = tick
+			}
+			var text string
+			if len(content) > 0 {
+				text, content = content[0], content[1:]
+			}
+			lines = append(lines, prefix+row(text))
 		}
-		spent := entry.elapsed(m.now)
-		header := fmt.Sprintf("%s – %s  %s", timeLabel(entry.Start, m.day, location), end, duration(spent))
-		heading := " " + ansi.Truncate(header, inner, "…") + " "
-		start := entry.Start.In(location)
+		for _, text := range content {
+			lines = append(lines, indent+row(text))
+		}
+	}
+	groups := groupTimelineEntries(entries, m.now)
+	for i, group := range groups {
+		first := group.entries[0]
+		start := first.Start.In(location)
+		end := clampTimelineEnd(start, group.end)
 		hour := start.Add(-time.Duration(start.Minute())*time.Minute - time.Duration(start.Second())*time.Second - time.Duration(start.Nanosecond()))
 		left, right := "┌", "┐"
 		if i > 0 {
-			prev := entries[i-1]
-			if prev.End != nil && start.Truncate(time.Minute).Equal(prev.End.Truncate(time.Minute)) {
+			prev := groups[i-1]
+			if (len(prev.entries) > 1 || prev.entries[0].End != nil) && start.Truncate(time.Minute).Equal(prev.end.Truncate(time.Minute)) {
 				left, right = "├", "┤"
 			} else {
 				lines = append(lines, bottom)
-				for cursor := occupiedUntil; cursor.Before(start); cursor = cursor.Add(unit) {
+				for cursor := prev.end; cursor.Before(start); cursor = cursor.Add(unit) {
 					gapLine := ""
 					tick := lastHour.Add(time.Hour)
 					if !tick.After(cursor.Add(unit)) && !tick.After(start) {
@@ -114,47 +240,73 @@ func (m terminal) timelineLines(width int) []string {
 				}
 			}
 		}
-		if endTime := entry.Start.Add(spent); endTime.After(occupiedUntil) {
-			occupiedUntil = endTime
-		}
 		if lastHour.IsZero() {
 			lastHour = hour.Add(-time.Hour)
 		}
-		for tick := lastHour.Add(time.Hour); !tick.After(hour); tick = tick.Add(time.Hour) {
+		for tick := lastHour.Add(time.Hour); !tick.After(hour); tick = lastHour.Add(time.Hour) {
 			lines = append(lines, tick.In(location).Format("15:04")+" "+strings.Repeat("─", width+gutter-6))
 			lastHour = tick
 		}
-		lines = append(lines, indent+left+heading+strings.Repeat("─", width-2-ansi.StringWidth(heading))+right)
+		if len(group.entries) == 1 {
+			lines = append(lines, indent+box.top(strings.Replace(m.timelineEntryHeader(first), "–", " – ", 1), left, right))
+			appendBody(start, end, m.timelineContent(first, inner), box.row)
+			continue
+		}
 
-		content := []string{title(entry.task)}
-		for _, note := range entry.notes {
-			stamp := "[--:--]"
-			if !note.At.IsZero() {
-				stamp = "[" + timeLabel(note.At, m.day, location) + "]"
+		const inset = "  "
+		childBox := timelineBox(inner - len(inset))
+		outer, children, nested := group.nestedEntries(m.now)
+		if nested {
+			for _, child := range children {
+				if ansi.StringWidth(m.timelineEntryHeader(child)) > int(childBox)-4 {
+					nested = false
+					break
+				}
 			}
-			text := stamp + " " + terminalText(note.Text, true)
-			content = append(content, strings.Split(ansi.Hardwrap(text, inner, true), "\n")...)
 		}
-		// Additional comment rows
-		// stay in the same box and do not advance the hourly ruler.
-		shown := min(spent, 24*time.Hour)
-		rows := int((shown + unit - 1) / unit)
-		for i := range max(rows, len(content)) {
-			prefix := indent
-			rowEnd := start.Add(min(shown, time.Duration(i+1)*unit))
-			tick := lastHour.Add(time.Hour)
-			if i < rows && !tick.After(rowEnd) {
-				prefix = tick.In(location).Format("15:04") + " ──"
-				lastHour = tick
+		if nested {
+			lines = append(lines, indent+box.top(m.timelineEntryHeader(outer), left, right))
+			cursor := start
+			content := m.timelineContent(outer, inner)
+			for _, child := range children {
+				childStart := clampTimelineEnd(start, child.Start)
+				childEnd := clampTimelineEnd(start, child.effectiveEnd(m.now))
+				appendBody(cursor, childStart, content, box.row)
+				content = nil
+				lines = append(lines, indent+box.row(inset+childBox.top(m.timelineEntryHeader(child), "┌", "┐")))
+				appendBody(childStart, childEnd, m.timelineContent(child, int(childBox)-4), func(text string) string {
+					return box.row(inset + childBox.row(text))
+				})
+				lines = append(lines, indent+box.row(inset+childBox.bottom()))
+				cursor = childEnd
 			}
-			var row string
-			if i < len(content) {
-				row = content[i]
-			}
-			lines = append(lines, prefix+boxRow(row))
+			appendBody(cursor, end, nil, box.row)
+			continue
 		}
+
+		header := fmt.Sprintf("%s–%s  Overlap", timeLabel(start, m.day, location), timeLabel(group.end, m.day, location))
+		lines = append(lines, indent+box.top(header, left, right))
+		var content []string
+		for _, entry := range group.entries {
+			details := m.timelineContent(entry, inner)
+			header := m.timelineEntryHeader(entry)
+			if summary := header + "  " + details[0]; ansi.StringWidth(summary) <= inner {
+				content = append(content, summary)
+				details = details[1:]
+			} else if ansi.StringWidth(header) <= inner {
+				content = append(content, header)
+			} else {
+				content = append(content, m.timelineEntryRange(entry), duration(entry.elapsed(m.now)))
+			}
+			content = append(content, details...)
+		}
+		appendBody(start, end, content, box.row)
 	}
 	return append(lines, bottom)
+}
+
+func clampTimelineEnd(start, end time.Time) time.Time {
+	return start.Add(min(max(0, end.Sub(start)), 24*time.Hour))
 }
 
 func (m terminal) timelineView(width int) string {
