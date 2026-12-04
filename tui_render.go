@@ -11,24 +11,92 @@ import (
 	"github.com/mattn/go-runewidth"
 )
 
-const startupMark = `                   ######
-                  ######
+func startupScreen(width, height int) tea.View {
+	background := lipgloss.NewStyle().Background(lipgloss.Color("#121922"))
+	ink := background.Foreground(lipgloss.Color("#E2EAF2"))
+	accent := ink.Foreground(lipgloss.Color("#85BDBF"))
+	subtitle := ink.Foreground(lipgloss.Color("#96A5B5"))
+	initial := ink.Bold(true)
+	center := func(blockWidth int, line string) string {
+		return background.Render(strings.Repeat(" ", (width-blockWidth)/2)) + line
+	}
 
-   ######################################
-  ######################################
-                ######
-               ######   ##############
-              ######   #####
-             ######   #####
-            ######   #############
-           ######
-          ####################
-         ####################`
+	letterT := [...]string{
+		"███████",
+		"███████",
+		"  ███  ",
+		"  ███  ",
+		"  ███  ",
+		"  ███  ",
+		"  ███  ",
+	}
+	letterC := [...]string{
+		" ██████",
+		"███████",
+		"██     ",
+		"██     ",
+		"██     ",
+		"███████",
+		" ██████",
+	}
+	digitFour := [...]string{
+		"  ██ ██",
+		" ███ ██",
+		" ██  ██",
+		"██   ██",
+		"███████",
+		"     ██",
+		"     ██",
+	}
+	const baseLogoWidth = 34
+	scale := 1
+	if width >= 2*baseLogoWidth+8 {
+		scale = 2
+	}
+	widen := func(row string) string {
+		if scale == 1 {
+			return row
+		}
+		var line strings.Builder
+		for _, cell := range row {
+			line.WriteRune(cell)
+			line.WriteRune(cell)
+		}
+		return line.String()
+	}
+	gap := strings.Repeat(" ", 2*scale)
+	lines := make([]string, 0, len(letterT)+7)
+	for row := range letterT {
+		t := widen(letterT[row])
+		c := widen(letterC[row])
+		four := widen(digitFour[row])
+		lines = append(lines, center(baseLogoWidth*scale,
+			ink.Render(t+gap+c+gap)+accent.Render(four)+ink.Render(gap+t)))
+	}
+	const productSubtitle = "TaskChute for Terminal"
+	const messageWidth = len("Choose Carefully.")
+	lines = append(lines,
+		"",
+		center(len(productSubtitle), subtitle.Render(productSubtitle)),
+		"", "",
+		center(messageWidth, initial.Render("T")+ink.Render("oday ")+accent.Render("C")+ink.Render("ounts.")),
+		center(messageWidth, accent.Render("C")+ink.Render("hoose ")+accent.Render("C")+ink.Render("arefully.")),
+		center(messageWidth, accent.Render("C")+ink.Render("reate ")+initial.Render("T")+ink.Render("omorrow.")),
+	)
+	screen := lipgloss.Place(width, height, lipgloss.Left, lipgloss.Center,
+		strings.Join(lines, "\n"), lipgloss.WithWhitespaceStyle(background))
+	view := tea.NewView(screen)
+	view.AltScreen = true
+	return view
+}
 
 func (m terminal) View() tea.View {
 	width := m.width
 	if width == 0 {
 		width = 80
+	}
+	if m.splash && width >= 42 && m.height >= 15 {
+		return startupScreen(width, m.height)
 	}
 	var cursor *tea.Cursor
 	if m.mode == modeNote {
@@ -160,9 +228,6 @@ func (m terminal) render(width int) string {
 	}
 	if m.mode == modeSectionPicker {
 		return m.sectionPickerView(width)
-	}
-	if m.splash && width >= 42 && m.height >= 15 {
-		return startupMark
 	}
 	var b strings.Builder
 	line := func(s string) {
