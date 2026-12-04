@@ -40,7 +40,7 @@ func (a application) pasteCopies(ctx context.Context, day string, args []string,
 				Sessions: []session{},
 			})
 		}
-		s.insertPasted(anchor, tasks)
+		s.insertAfter(anchor, tasks)
 		return nil
 	})
 }
@@ -74,7 +74,7 @@ func (s *state) paste(day string, args []string, sections []section, now time.Ti
 	for _, t := range moving {
 		t.Day, t.SectionID, t.Deleted = day, sectionID, false
 	}
-	s.insertPasted(anchor, moving)
+	s.insertAfter(anchor, moving)
 	s.Deletions = slices.Delete(s.Deletions, index, index+1)
 	return nil
 }
@@ -105,7 +105,7 @@ func (s *state) pasteDestination(day string, args []string, sections []section, 
 	return anchor, sectionID, nil
 }
 
-func (s *state) insertPasted(anchor *task, tasks []*task) {
+func (s *state) insertAfter(anchor *task, tasks []*task) {
 	at := len(s.Tasks)
 	if anchor != nil {
 		if anchor.State == "pending" {

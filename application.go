@@ -63,3 +63,31 @@ func (a application) execute(ctx context.Context, day, cmd string, args []string
 	s.fill(day)
 	return s, nil
 }
+
+// addTask places the new task in the same transaction that creates it.
+func (a application) addTask(ctx context.Context, day, cmd string, args []string, anchorID string, now time.Time) (*state, string, error) {
+	var addedID string
+	s, err := a.store.update(ctx, func(s *state) error {
+		s.fill(day)
+		var anchor *task
+		if anchorID != "" {
+			var err error
+			anchor, err = findTask(s.rows(day), anchorID)
+			if err != nil {
+				return err
+			}
+		}
+		if err := s.apply(day, cmd, args, now, a.sections); err != nil {
+			return err
+		}
+		added := s.Tasks[len(s.Tasks)-1]
+		addedID = added.ID
+		if anchor != nil {
+			added.SectionID = taskSection(anchor, a.sections, now)
+			s.Tasks = s.Tasks[:len(s.Tasks)-1]
+			s.insertAfter(anchor, []*task{added})
+		}
+		return nil
+	})
+	return s, addedID, err
+}

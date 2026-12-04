@@ -489,3 +489,31 @@ func TestFocusJumpsWithinTaskList(t *testing.T) {
 		}
 	}
 }
+
+func TestAddInTaskListInsertsAfterCursor(t *testing.T) {
+	now := time.Now()
+	day := now.AddDate(0, 0, 1).Format(dateLayout)
+	repo := repository{path: filepath.Join(t.TempDir(), "tasks.json")}
+	data := &state{Tasks: []*task{
+		{ID: "anchor", Day: day, Title: "Anchor", State: "pending", SectionID: "later"},
+		{ID: "next", Day: day, Title: "Next", State: "pending", SectionID: "later"},
+	}}
+	if err := repo.save(data); err != nil {
+		t.Fatal(err)
+	}
+	m := terminal{app: application{store: repo, sections: []section{
+		{ID: "later", Name: "Later", Start: "18:00", End: "24:00"},
+	}}, data: data, day: day, now: now, list: true}
+	m = sectionPress(m, 'a', 'N', 'e', 'w', tea.KeyEnter)
+	if target := m.target(); target == nil || target.Title != "New" {
+		t.Fatalf("expected cursor on the new task, got %+v (notice %q)", target, m.notice)
+	}
+	saved, err := repo.load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := saved.rows(day)
+	if len(rows) != 3 || rows[0].ID != "anchor" || rows[1].Title != "New" || rows[1].SectionID != "later" || rows[2].ID != "next" {
+		t.Fatalf("unexpected saved order: %+v", rows)
+	}
+}

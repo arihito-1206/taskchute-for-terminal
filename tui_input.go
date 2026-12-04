@@ -1,7 +1,9 @@
 package main
 
 import (
+	"context"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -180,25 +182,35 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 			m.mode = modeRoutines
 			m.routineIndex, m.routineOffset = 0, 0
 			m.scrollRoutines()
-		default:
-			executeCmd := cmd
+		case "add":
+			executeCmd, anchorID := cmd, ""
+			if m.list && m.commandReturn != modeRoutines {
+				if target := m.target(); target != nil {
+					anchorID = target.ID
+				}
+			}
 			if source := m.addSuggestionSource(input); source != nil {
 				executeCmd = "add-with-fields"
 				args = append([]string{source.Category, source.Project}, args...)
 			}
-			if !m.execute(executeCmd, args...) {
+			s, addedID, err := m.app.addTask(context.Background(), m.day, executeCmd, args, anchorID, time.Now())
+			if err != nil {
+				m.notice = err.Error()
+				return nil
+			}
+			m.data, m.mode, m.notice = s, m.commandReturn, "Saved"
+			if m.planning && taskIndex(m.visibleRows(), addedID) < 0 {
+				m.filter, m.sectionID = "", ""
+			}
+			if m.list && m.mode != modeRoutines {
+				m.selectTask(addedID)
+				m.scroll()
+			}
+		default:
+			if !m.execute(cmd, args...) {
 				return nil
 			}
 			m.mode = m.commandReturn
-			if cmd == "add" && m.planning {
-				// add appends the new task to the store.
-				added := m.data.Tasks[len(m.data.Tasks)-1]
-				if taskIndex(m.visibleRows(), added.ID) < 0 {
-					m.filter, m.sectionID = "", ""
-				}
-				m.selectTask(added.ID)
-				m.scroll()
-			}
 		}
 		m.addSource = nil
 		m.estimateHint = nil
