@@ -155,6 +155,7 @@ var commandGuides = []commandGuide{
 	{"estimate @ MIN|-", "estimate @ 15  /  - clears"},
 	{"category @ NAME|-", "work / home / hobby / rest / meal / family / - clears"},
 	{"project [@|ID] PROJECT|-", "Use project @ HubSpot Design for spaces / - clears"},
+	{"project-note [PATH.md]", "Open in Vim; supply a path to link or create a note."},
 	{"note @ TEXT", "note @ Finished the first draft"},
 	{"at @ HHMM|-", "Set a fixed start / - clears"},
 	{"set-start @ [YYYY-MM-DD] HHMM", "set-start @ 0930 or set-start @ 2026-12-01 0930"},

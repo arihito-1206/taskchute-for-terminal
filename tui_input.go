@@ -98,6 +98,17 @@ func (m *terminal) edit(key tea.KeyPressMsg) tea.Cmd {
 		parts := strings.Fields(input)
 		rawCommand, args := parts[0], parts[1:]
 		cmd := normalizeProjectCommand(rawCommand)
+		if cmd == "project-note" {
+			open, err := m.openProjectNote(strings.TrimSpace(strings.TrimPrefix(input, rawCommand)))
+			if err != nil {
+				m.notice = err.Error()
+				return nil
+			}
+			m.mode, m.notice = m.commandReturn, ""
+			m.input, m.inputCursor, m.commandReturn = "", 0, ""
+			m.addSource, m.estimateHint = nil, nil
+			return open
+		}
 		if cmd == "backup" {
 			if len(args) != 0 {
 				m.notice = "backup takes no arguments"

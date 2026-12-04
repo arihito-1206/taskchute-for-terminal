@@ -13,14 +13,17 @@ import (
 
 type repository struct{ path string }
 
-const currentSchema = 2
+const (
+	currentSchema      = 2
+	projectNotesSchema = 3
+)
 
 func decodeState(raw []byte) (*state, error) {
 	s := &state{Routines: map[string]routine{}}
 	if err := json.Unmarshal(raw, s); err != nil {
 		return nil, err
 	}
-	if (s.Schema != 1 && s.Schema != currentSchema) || s.Tasks == nil {
+	if (s.Schema != 1 && s.Schema != currentSchema && s.Schema != projectNotesSchema) || s.Tasks == nil {
 		return nil, errors.New("unsupported data format")
 	}
 	for i, t := range s.Tasks {
@@ -134,6 +137,9 @@ func (r repository) save(s *state) error {
 	enc.SetIndent("", "  ")
 	snapshot := *s
 	snapshot.Schema = currentSchema
+	if s.Schema == projectNotesSchema || len(s.ProjectNotes) > 0 {
+		snapshot.Schema = projectNotesSchema
+	}
 	err = enc.Encode(snapshot)
 	if err == nil {
 		err = tmp.Sync()

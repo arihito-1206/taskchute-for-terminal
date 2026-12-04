@@ -51,7 +51,8 @@ func run() error {
 		defer cancel()
 		_, err = tea.NewProgram(terminal{
 			app: app, data: initial, day: *day, now: now, pinned: pinned, splash: true, dayEndTarget: config.DayEndTarget,
-			startupSync: restoreOnStartup(syncContext, repo), backup: backupInShell(syncContext, repo), notice: "Syncing…",
+			projectNotesRoot: config.ProjectNotesRoot,
+			startupSync:      restoreOnStartup(syncContext, repo), backup: backupInShell(syncContext, repo), notice: "Syncing…",
 		}).Run()
 		return err
 	}

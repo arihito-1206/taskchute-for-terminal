@@ -34,6 +34,7 @@ type taskFieldEdit struct {
 }
 
 type terminal struct {
+	projectNotesRoot                                     string
 	dayEndTarget                                         string
 	startupSync, backup                                  tea.Cmd
 	backingUp                                            bool
@@ -291,6 +292,8 @@ func (m terminal) noteTask() *task {
 
 func (m terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch event := msg.(type) {
+	case projectNoteClosed:
+		m.finishProjectNote(event)
 	case backupResult:
 		m.backingUp = false
 		m.notice = "Backup pushed."

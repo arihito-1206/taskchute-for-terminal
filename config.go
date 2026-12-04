@@ -9,9 +9,10 @@ import (
 )
 
 type settings struct {
-	DataPath     string    `json:"data_path"`
-	Sections     []section `json:"sections"`
-	DayEndTarget string    `json:"day_end_target"`
+	DataPath         string    `json:"data_path"`
+	Sections         []section `json:"sections"`
+	DayEndTarget     string    `json:"day_end_target"`
+	ProjectNotesRoot string    `json:"project_notes_root"`
 }
 
 func loadSettings(explicit string) (settings, error) {
@@ -51,6 +52,9 @@ func loadSettings(explicit string) (settings, error) {
 		config.DataPath = filepath.Join(dir, "tasks.json")
 	case !filepath.IsAbs(config.DataPath):
 		config.DataPath = filepath.Join(dir, config.DataPath)
+	}
+	if config.ProjectNotesRoot != "" && !filepath.IsAbs(config.ProjectNotesRoot) {
+		config.ProjectNotesRoot = filepath.Join(dir, config.ProjectNotesRoot)
 	}
 	return config, nil
 }

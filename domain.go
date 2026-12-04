@@ -90,11 +90,12 @@ func (d deletion) idSet() map[string]bool {
 }
 
 type state struct {
-	Schema    int                `json:"schema"`
-	Tasks     []*task            `json:"tasks"`
-	Routines  map[string]routine `json:"routines,omitempty"`
-	Order     []string           `json:"routine_order,omitempty"`
-	Deletions []deletion         `json:"deletions,omitempty"`
+	Schema       int                `json:"schema"`
+	Tasks        []*task            `json:"tasks"`
+	Routines     map[string]routine `json:"routines,omitempty"`
+	Order        []string           `json:"routine_order,omitempty"`
+	Deletions    []deletion         `json:"deletions,omitempty"`
+	ProjectNotes map[string]string  `json:"project_notes,omitempty"`
 }
 
 func normalizeProjectCommand(cmd string) string {
