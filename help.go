@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-const cliHelp = `TaskChute for Terminal
+const cliHelp = `TC4T — TaskChute for Terminal
 
 USAGE
   go run . [OPTIONS] [COMMAND [ARGUMENTS]]

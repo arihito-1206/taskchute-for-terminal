@@ -1,12 +1,25 @@
-# TaskChute for Terminal
+# TC4T
 
-Go 1.26 と Bubble Tea v2 で動くローカル版です。macOS と Linux を対象とします。
+**TaskChute for Terminal**
+
+> Today Counts.\
+> Choose Carefully.\
+> Create Tomorrow.
+
+TC4T は、一日のタスクを組み立て、実行した時間を記録するターミナルアプリです。今日の時間を見ながら次にやることを選び、その積み重ねで明日をつくります。
+
+## 起動
+
+Go 1.26 と Bubble Tea v2 で動作します。対応 OS は macOS と Linux です。
 
 ```sh
 go run .
 go run . --json ls
-go build -o tc .
+go build -o tc4t .
+./tc4t
 ```
+
+## データの保存先
 
 保存先の優先順は `--data PATH` → 環境変数 `TASKCHUTE_DATA` → `config.json` の `data_path` → 従来の `tasks.json` です。オプションはコマンドより前に置きます。
 
