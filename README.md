@@ -3,7 +3,7 @@
 **TaskChute for Terminal**
 
 > Today Counts.\
-> Choose Carefully.\
+> Choose. Clear.\
 > Create Tomorrow.
 
 TC4T は、一日のタスクを組み立て、実行した時間を記録するターミナルアプリです。今日の時間を見ながら次にやることを選び、その積み重ねで明日をつくります。

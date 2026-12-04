@@ -74,13 +74,13 @@ func startupScreen(width, height int) tea.View {
 			ink.Render(t+gap+c+gap)+accent.Render(four)+ink.Render(gap+t)))
 	}
 	const productSubtitle = "TaskChute for Terminal"
-	const messageWidth = len("Choose Carefully.")
+	const messageWidth = len("Create Tomorrow.")
 	lines = append(lines,
 		"",
 		center(len(productSubtitle), subtitle.Render(productSubtitle)),
 		"", "",
 		center(messageWidth, initial.Render("T")+ink.Render("oday ")+accent.Render("C")+ink.Render("ounts.")),
-		center(messageWidth, accent.Render("C")+ink.Render("hoose ")+accent.Render("C")+ink.Render("arefully.")),
+		center(messageWidth, accent.Render("C")+ink.Render("hoose. ")+accent.Render("C")+ink.Render("lear.")),
 		center(messageWidth, accent.Render("C")+ink.Render("reate ")+initial.Render("T")+ink.Render("omorrow.")),
 	)
 	screen := lipgloss.Place(width, height, lipgloss.Left, lipgloss.Center,
